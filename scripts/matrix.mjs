@@ -11,7 +11,8 @@
 //   ⚠️ setup error     sanity failed, the suite crashed, or no results: the run proves nothing
 // --e2e-auto runs the Playwright tests only for apps whose repro/e2e.spec.ts differs from the starter file.
 // --write puts the table into README.md between <!-- matrix:start --> and <!-- matrix:end -->.
-// Exit code is 1 only when a version has a setup error.
+// Exit code is 1 when a version reproduces the bug or has a setup error, like a failing test run in Payload's CI
+// (the table tells the two apart). --report always exits 0: the per-version runs carry the failure.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -211,4 +212,4 @@ console.log(`\n${md}\n`)
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results.length === 1 ? results[0] : results, null, 2))
 if (process.env.GITHUB_STEP_SUMMARY && report) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Bug reproduction matrix\n\n${md}\n`)
 if (write) writeReadme(md)
-process.exit(results.some((r) => overall(r) === 'setup-error') ? 1 : 0)
+process.exit(!report && results.some((r) => ['reproduced', 'setup-error'].includes(overall(r))) ? 1 : 0)
