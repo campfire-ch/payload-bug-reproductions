@@ -166,6 +166,14 @@ for (const spec of specs) {
   const config = fs.readFileSync(path.join(appDir, 'src/payload.config.ts'), 'utf8')
   fs.writeFileSync(path.join(repro, 'config.ts'), patchConfig(config))
   fs.rmSync(path.join(appDir, 'src/payload.config.ts'))
+  // The blank homepage imports @/payload.config (src/payload.config.ts). Point it at the moved config.
+  const homePage = path.join(appDir, 'src/app/(frontend)/page.tsx')
+  if (fs.existsSync(homePage)) {
+    fs.writeFileSync(
+      homePage,
+      fs.readFileSync(homePage, 'utf8').replaceAll("from '@/payload.config'", "from '@payload-config'"),
+    )
+  }
   if (fs.existsSync(path.join(appDir, 'src/payload-types.ts'))) {
     fs.renameSync(path.join(appDir, 'src/payload-types.ts'), path.join(repro, 'payload-types.ts'))
   }
