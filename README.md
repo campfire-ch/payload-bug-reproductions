@@ -38,7 +38,7 @@ Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. E
 git switch -c bug/my-bug
 node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # MongoDB by default; --db sqlite for SQLite
 cd apps/v3.94.2 && nvm use && pnpm install && pnpm dev           # write the repro in repro/, check it
-cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions
+cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions (except each app's repro.localFiles)
 node scripts/matrix.mjs --write                                   # run everything, table into README.md
 node scripts/run.mjs apps/v4.0.0-beta.14 pnpm dev                 # any command in an app, with its Node and pnpm
 ```
@@ -53,7 +53,7 @@ Tests in `describe('sanity')` must pass everywhere. Every other test asserts the
 |---|---|
 | 🐛 reproduced | a bug test failed, sanity passed |
 | ✅ not reproduced | all bug tests passed |
-| ⚠️ setup error | sanity failed or the suite crashed: says nothing about the bug |
+| ⚠️ setup error | type errors (`tsc --noEmit`, after `payload generate:types`), sanity failed or the suite crashed: says nothing about the bug |
 
 ## CI
 

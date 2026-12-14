@@ -54,13 +54,18 @@ export function sharedFiles(fromApp) {
   return out
 }
 
-/** Copy the shared repro files from one app to another. Returns the copied paths. */
+/**
+ * Copy the shared repro files from one app to another. Returns { copied, kept }.
+ * Files listed in the target's package.json under repro.localFiles (paths relative to repro/) are kept:
+ * that version needs its own copy, e.g. because the API differs between Payload 3 and 4.
+ */
 export function copyShared(fromApp, toApp) {
-  const files = sharedFiles(fromApp)
+  const local = new Set(readMeta(toApp).localFiles ?? [])
+  const files = sharedFiles(fromApp).filter((rel) => !local.has(rel))
   for (const rel of files) {
     const dest = path.join(toApp, 'repro', rel)
     fs.mkdirSync(path.dirname(dest), { recursive: true })
     fs.copyFileSync(path.join(fromApp, 'repro', rel), dest)
   }
-  return files
+  return { copied: files, kept: [...local] }
 }

@@ -9,6 +9,8 @@
 //   🐛 reproduced      a bug test failed (sanity passed)
 //   ✅ not reproduced  all bug tests passed
 //   ⚠️ setup error     sanity failed, the suite crashed, or no results: the run proves nothing
+// Before the tests, each app's types are regenerated (payload generate:types) and checked with tsc --noEmit.
+// A type error is a setup error: fix it, don't hide it.
 // --e2e-auto runs the Playwright tests only for apps whose repro/e2e.spec.ts differs from the starter file.
 // --write puts the table into README.md between <!-- matrix:start --> and <!-- matrix:end -->.
 // Exit code is 1 when a version reproduces the bug or has a setup error, like a failing test run in Payload's CI
@@ -40,13 +42,29 @@ const write = take('--write')
 const report = take('--report')
 const jsonOut = takeValue('--json')
 
-const ICON = { reproduced: '🐛 reproduced', 'not-reproduced': '✅ not reproduced', 'setup-error': '⚠️ setup error', 'no-test': '— no bug test', skipped: '— not run' }
+const ICON = { ok: '✅ ok', 'type-error': '⚠️ type errors', reproduced: '🐛 reproduced', 'not-reproduced': '✅ not reproduced', 'setup-error': '⚠️ setup error', 'no-test': '— no bug test', skipped: '— not run' }
 
 let appBaseEnv = process.env
-function run(cmd, cmdArgs, cwd, env = {}) {
+function run(cmd, cmdArgs, cwd, env = {}, { capture = false } = {}) {
   console.log(`\n$ (${path.relative(ROOT, cwd)}) ${cmd} ${cmdArgs.join(' ')}`)
-  const res = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: { ...appBaseEnv, ...env }, shell: process.platform === 'win32' })
-  return res.status ?? 1
+  const res = spawnSync(cmd, cmdArgs, {
+    cwd,
+    encoding: 'utf8',
+    env: { ...appBaseEnv, ...env },
+    shell: process.platform === 'win32',
+    stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+  })
+  if (capture) process.stdout.write(`${res.stdout ?? ''}${res.stderr ?? ''}`)
+  return capture ? { output: `${res.stdout ?? ''}${res.stderr ?? ''}`, status: res.status ?? 1 } : (res.status ?? 1)
+}
+
+// payload-types.ts must match the repro's config, or tsc reports errors that are not real.
+function typecheck(dir) {
+  if (run('pnpm', ['generate:types'], dir) !== 0) return { status: 'type-error', detail: 'payload generate:types failed' }
+  const { output, status } = run('pnpm', ['exec', 'tsc', '--noEmit'], dir, {}, { capture: true })
+  if (status === 0) return { status: 'ok', detail: '' }
+  const errors = output.split('\n').filter((l) => /error TS\d+/.test(l))
+  return { status: 'type-error', detail: `${errors.length} error(s), first: ${firstLine(errors[0]) || firstLine(output)}` }
 }
 
 function classify(tests, crashed, crashMessage) {
@@ -111,7 +129,7 @@ function runApp(app) {
   const out = path.join(app.dir, '.matrix')
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  const result = { app: app.name, ...pick(app.meta), int: null, e2e: { status: 'skipped', detail: '' } }
+  const result = { app: app.name, ...pick(app.meta), types: null, int: null, e2e: { status: 'skipped', detail: '' } }
 
   try {
     const tc = appEnv(app.dir)
@@ -130,6 +148,8 @@ function runApp(app) {
       return result
     }
   }
+
+  result.types = typecheck(app.dir)
 
   run('pnpm', ['test:int', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'int.json')}`], app.dir)
   result.int = readVitest(path.join(out, 'int.json'))
@@ -151,7 +171,7 @@ function pick(meta) {
 
 function overall(r) {
   const s = [r.int?.status, r.e2e?.status]
-  if (s.includes('setup-error')) return 'setup-error'
+  if (s.includes('setup-error') || r.types?.status === 'type-error') return 'setup-error'
   if (s.includes('reproduced')) return 'reproduced'
   if (s.includes('not-reproduced')) return 'not-reproduced'
   return 'no-test'
@@ -160,14 +180,17 @@ function overall(r) {
 function markdown(results) {
   const showE2E = results.some((r) => r.e2e?.status && r.e2e.status !== 'skipped')
   const date = new Date().toISOString().slice(0, 10)
-  const head = showE2E ? '| Asked for | Version | Result | Integration | E2E |\n|---|---|---|---|---|' : '| Asked for | Version | Result | Integration |\n|---|---|---|---|'
+  const head = showE2E
+    ? '| Asked for | Version | Result | Types | Integration | E2E |\n|---|---|---|---|---|---|'
+    : '| Asked for | Version | Result | Types | Integration |\n|---|---|---|---|---|'
   const rows = results.map((r) => {
-    const cells = [`\`${r.spec ?? ''}\``, `[\`${r.version}\`](apps/${r.app})`, `**${ICON[overall(r)]}**`, ICON[r.int?.status] ?? '']
+    const cells = [`\`${r.spec ?? ''}\``, `[\`${r.version}\`](apps/${r.app})`, `**${ICON[overall(r)]}**`, ICON[r.types?.status] ?? '—', ICON[r.int?.status] ?? '']
     if (showE2E) cells.push(ICON[r.e2e?.status] ?? '')
     return `| ${cells.join(' | ')} |`
   })
   const details = results
     .flatMap((r) => [
+      r.types?.status === 'type-error' ? `- \`${r.version}\` types: ${r.types.detail}` : null,
       r.int?.detail && r.int.status !== 'not-reproduced' ? `- \`${r.version}\` integration: ${r.int.detail}` : null,
       r.e2e?.detail && r.e2e.status !== 'not-reproduced' ? `- \`${r.version}\` e2e: ${r.e2e.detail}` : null,
     ])
