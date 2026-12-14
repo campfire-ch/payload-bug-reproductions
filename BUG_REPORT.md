@@ -124,6 +124,8 @@ AssertionError: the publish succeeded; published English page: ["EN 1",null]: ex
 AssertionError: published English page: expected [ 'EN 1' ] to deeply equal [ 'EN 1', 'EN 2' ]
 ```
 
+CI run on the branch, both versions reproduce: https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49299758665
+
 ### Affected versions
 
 Broken in every version tested, including the latest v4 canary.
