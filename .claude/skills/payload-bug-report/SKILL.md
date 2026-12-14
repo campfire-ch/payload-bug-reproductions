@@ -49,6 +49,8 @@ Use it only if `headSha` is the branch's current commit (`git rev-parse HEAD`). 
 
 ### 3. Collect evidence
 
+Collect it after the matrix run of step 2: `matrix.mjs` empties each app's `.matrix/` folder, so evidence written there earlier is lost.
+
 Every report has evidence: real output from this machine or CI, copied exactly, never written by hand or "illustrative". Collect what applies, most convincing first:
 
 1. **Database state**: the document before and after the action that shows the bug, read with `locale: 'all'` for localization bugs (also `draft: true` / `false` for draft bugs). Capture it with a throwaway probe test that repeats the bug test's steps and writes the documents to a file, then delete it. Never commit it:
