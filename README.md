@@ -15,6 +15,7 @@ apps/
       int.spec.ts          Vitest: Local API + REST, like test/_community/int.spec.ts
       e2e.spec.ts          Playwright: admin panel, like test/_community/e2e.spec.ts
       config.ts            this version's blank-template config + DB adapter, auto-login, seed
+                           (moved from src/payload.config.ts; @payload-config points here, the homepage included)
       collections/  seed.ts  credentials.ts  helpers/restClient.ts
 README.md                  the bug, how to run it, results table
 ```
