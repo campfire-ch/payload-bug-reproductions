@@ -2,6 +2,7 @@ name: Reproduction matrix
 
 # Runs every app in apps/ and posts a table (reproduced / not reproduced / setup error per version)
 # to the run's summary. Bug branches only: main holds no apps.
+# Like Payload's CI, a version's job is red when its tests fail (bug reproduced or setup error).
 on:
   push:
     branches-ignore: [main]

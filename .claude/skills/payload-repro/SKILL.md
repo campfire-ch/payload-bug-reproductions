@@ -18,7 +18,7 @@ Tools (run from the repo root):
 
 - `describe('sanity')` tests must pass in every version. Never put the bug there, never delete them.
 - Every other test asserts the **correct** behaviour, so it **fails where the bug is present**. This is how Payload writes regression tests, so a maintainer can reuse the test for the fix.
-- Matrix results: 🐛 reproduced (a bug test failed), ✅ not reproduced (bug tests passed), ⚠️ setup error (sanity failed or the suite crashed: this proves nothing about the bug).
+- Matrix results: 🐛 reproduced (a bug test failed), ✅ not reproduced (bug tests passed), ⚠️ setup error (sanity failed or the suite crashed: this proves nothing about the bug). Like Payload's CI, `matrix.mjs` exits 1 and the CI job is red for 🐛 and ⚠️; read the table, not the job colour, to tell them apart.
 
 ## Steps
 
