@@ -1,0 +1,46 @@
+// Starts the command with a fresh database, like `pnpm dev _community` in the Payload monorepo
+// (which wipes the test database on every start).
+//   node repro-db.mjs <name> -- <command...>
+// The database adapter is fixed when the app is scaffolded (see "repro.db" in package.json).
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const DB = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).repro?.db ?? 'sqlite'
+
+const sep = process.argv.indexOf('--')
+const name = process.argv[2]
+const command = process.argv.slice(sep + 1).join(' ')
+if (sep < 0 || !name || !command) {
+  console.error('usage: node repro-db.mjs <name> -- <command...>')
+  process.exit(2)
+}
+
+const env = { ...process.env }
+let stop = async () => {}
+
+if (DB === 'sqlite') {
+  const dir = path.resolve('.db')
+  fs.mkdirSync(dir, { recursive: true })
+  for (const f of fs.readdirSync(dir)) if (f.startsWith(`${name}.db`)) fs.rmSync(path.join(dir, f))
+  env.DATABASE_URL = `file:./.db/${name}.db`
+} else if (DB === 'mongodb') {
+  if (process.env.DATABASE_URL) {
+    env.DATABASE_URL = process.env.DATABASE_URL // bring your own (e.g. a CI service)
+  } else {
+    const { MongoMemoryReplSet } = await import('mongodb-memory-server')
+    const server = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+    env.DATABASE_URL = server.getUri(`payload-${name}`)
+    stop = () => server.stop()
+  }
+} else {
+  console.error(`Unsupported repro.db "${DB}"`)
+  process.exit(2)
+}
+
+const child = spawn(command, { env, shell: true, stdio: 'inherit' })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig))
+child.on('exit', async (code, signal) => {
+  await stop()
+  process.exit(code ?? (signal ? 1 : 0))
+})
