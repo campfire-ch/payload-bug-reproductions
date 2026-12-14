@@ -44,7 +44,7 @@ Same style as Payload (the options of its `oxfmt.config.ts`), in `.prettierrc.js
 npx --yes prettier@3.7.4 --write .
 ```
 
-This repository is public: reproductions use made-up content, and nothing from private projects, support portals or internal systems is committed.
+This repository is public: reproductions use made-up content, and nothing from private projects, ticket systems or internal systems is committed.
 
 ## Usage by hand
 

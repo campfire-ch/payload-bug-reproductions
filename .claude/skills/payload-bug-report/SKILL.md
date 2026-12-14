@@ -100,9 +100,9 @@ Every report has evidence: real output from this machine or CI, copied exactly, 
 
 If no evidence can be captured, say so in the Evidence section and why. Do not leave it out silently.
 
-**This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (support portal, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit. Paste `payload info` as it is: Payload asks for that exact output.
+**This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (ticket systems, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit. Paste `payload info` as it is: Payload asks for that exact output.
 
-Private references that the report needs only where it is posted (e.g. a link to an earlier support request) are added to the posted text only, never to `BUG_REPORT.md`.
+Private references that the report needs only where it is posted (e.g. a link to an earlier request in a private ticket system) are added to the posted text only, never to `BUG_REPORT.md`.
 
 ### 4. Write the report
 
@@ -147,13 +147,33 @@ npx --yes prettier@3.7.4 --write .            # format first: same Prettier as t
 git add BUG_REPORT.md README.md && git commit -m "Bug report"
 ```
 
-Ask before pushing. Then give the user:
+Ask before pushing. Then give the user the title and the whole report body (without the HTML comment) in one markdown block, ready to paste, and what still needs them: screenshots to drag in, labels to set, anything you could not verify.
 
-1. The title, then the whole report body (without the HTML comment) in one markdown block, ready to paste. Or, if they prefer, section by section to paste into each form field.
-2. The link to open the form: `https://github.com/payloadcms/payload/issues/new?template=1.bug_report_v3.yml`.
-3. What still needs them: screenshots to drag in, the area labels to tick in the dropdown, anything you could not verify.
+### 7. Ask where to publish it
 
-Never open the issue on GitHub yourself: posting is the user's call.
+Always ask the user where the report goes. Never assume, never pick a default, and never post anywhere without their go-ahead for that exact destination. Typical answers:
+
+- **Payload's public GitHub issues**: give them the form link, `https://github.com/payloadcms/payload/issues/new?template=1.bug_report_v3.yml`, and the text section by section for its fields. They open the issue themselves.
+- **A comment on an existing issue or thread**: see "When the bug was already reported".
+- **A private ticket system they name** (e.g. one built on Payload): follow "Publishing to a system the user names" below.
+
+The destination's address, IDs, team names and links to its records are private: they never go into this repository (skills, scripts, READMEs, `BUG_REPORT.md`), only into the posted text, a scratchpad file or the conversation.
+
+## Publishing to a system the user names
+
+For a web app with a REST API that the user is signed in to in the built-in browser. Everything before the final POST is read-only. There is one live write and no trial and error.
+
+1. **Sign-in**: open the create page the user gives you in the built-in browser. If it shows a login, ask the user to sign in there; never type credentials.
+2. **Learn the data shape from what the system already stores**, with GET requests from the page (`fetch(..., { credentials: 'include' })`):
+   - the signed-in user (for Payload apps: `GET /api/users/me`);
+   - one or more records the user created before (for Payload apps: `GET /api/<collection>/<id>?depth=0`): which fields exist, which values `type`, `priority`, `status` take, and which tenant/team field links them to the user. Read IDs from there at runtime. Never hard-code them in this repository;
+   - the rich-text node types and their exact shape in those records. Use only node types already stored there.
+   - The create form's hidden inputs and network traffic show which fields the server fills itself (submitter, source): do not send those.
+3. **Build the body locally** and check it: `node .claude/skills/payload-bug-report/portal/md-to-lexical.mjs BUG_REPORT.md` (Payload Lexical rich text) gives `{ title, description }` and its hash. Add the other fields from step 2. Add private references (e.g. a link to an earlier request in that system) to a scratchpad copy of the Markdown, never to `BUG_REPORT.md`. Check: no empty text nodes, no node types the system has not stored before.
+4. **Show the user** every field and value you will send, with an outline of the description, and wait for an explicit yes for this destination.
+5. **Build the same body in the page** with the same code (paste `mdToRequest`, `canonical`, `sha256` from `md-to-lexical.mjs` with the Markdown as a JSON string literal), keep it in `window`, and compare its SHA-256 with the local one. If they differ, stop.
+6. **One POST**, after re-checking that no record was created meanwhile (count of the user's records unchanged). Do not retry on failure: report the response to the user.
+7. **Verify**: open the new record, check that the description renders (headings, inline code, code lines, links) and that the server-filled fields are right. Give the user the link in the conversation.
 
 ## When the bug was already reported
 

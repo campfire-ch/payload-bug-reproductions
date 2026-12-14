@@ -59,7 +59,7 @@ Edit only `repro/`:
 
 Rules, from Payload's reproduction guide and from experience:
 
-- **This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (support portal, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit.
+- **This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (ticket systems, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit.
 - Minimal: the fewest collections and fields that still show the bug. Not a copy of the user's project.
 - Always pass `overrideAccess` explicitly in Local API calls. Payload 4 no longer defaults it to `true`.
 - One bug per branch. Name tests after the expected behaviour: `it('keeps the locale when duplicating a document')`.
