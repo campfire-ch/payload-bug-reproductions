@@ -1,80 +1,72 @@
-# Payload bug reproductions
+# "Publish in French" publishes an invalid English page through a shared (non-localized) layout
 
-Reproduce one Payload bug in several Payload versions at once, on its own branch, so the Payload team can open one link and see where the bug is and isn't present.
+Follow-up to the `publishAllLocales` validation report (branch `bug/publish-all-locales-skips-validation`).
 
-`main` only holds the tooling. Each bug lives on a `bug/*` branch with one app per version:
+## The bug
 
-```
-apps/
-  v3.94.2/                 Payload's templates/blank at tag v3.94.2, pinned to payload 3.94.2
-  v3.96.0/
-  v4.0.0-beta.14/
-  v4.0.0-canary.20261213/
-    repro/                 same layout as test/_community in the Payload repo
-      repro.config.ts      the bug's config, shared by every version
-      int.spec.ts          Vitest: Local API + REST, like test/_community/int.spec.ts
-      e2e.spec.ts          Playwright: admin panel, like test/_community/e2e.spec.ts
-      config.ts            this version's blank-template config + DB adapter, auto-login, seed
-                           (moved from src/payload.config.ts; @payload-config points here, the homepage included)
-      collections/  seed.ts  credentials.ts  helpers/restClient.ts
-README.md                  the bug, how to run it, results table
-```
+With `experimental.localizeStatus` and `versions.drafts.localizeStatus`, a page has a localized required `title` and a **non-localized** `layout` blocks field. Each block has a localized, `required` `text`. The layout is shared by every locale, so a change made while editing French also changes the published English page.
 
-Why not the official [reproduction guide](https://github.com/payloadcms/payload/blob/main/.github/reproduction-guide.md) directly: it runs the bug against the monorepo source at a single commit. This repo runs it against the **published packages** of several versions side by side, keeping the guide's file layout, test style and dev credentials (`dev@payloadcms.com` / `test`, logged in automatically) so the files can be moved into `test/_community` when needed.
+1. The page is published in `en` and `fr` with one block (`text: { en: 'EN 1', fr: 'FR 1' }`).
+2. The French editor adds a second block and fills its text in French only (`FR 2`).
+3. They click **Publish in French** (`publishSpecificLocale: 'fr'`).
 
-## Usage with Claude
+Editors read "Publish in French" as "only French changes". The shared layout changes the English page as well, and only French is validated, so the English page goes live with a block whose required `text` is empty.
 
-The `payload-repro` skill (`.claude/skills/payload-repro/SKILL.md`) does the whole flow:
+**Expected:** The publish is rejected (or at least the editor is warned) as long as the shared layout would leave another published locale invalid. The published English page keeps only valid blocks.
 
-> I have this bug: duplicating a localized document drops the non-default locales. Reproduce it in 3.94.2, v3 latest, v4 beta latest and v4 canary latest.
+**Actual:** The publish succeeds. The published English page now has `layout: [{ text: "EN 1" }, { text: null }]`: a second block with an empty required field. No warning, no validation error. Same in 3.96.0 and 4.0.0-canary.20261213.
 
-It creates the branch, scaffolds the apps, writes and checks the reproduction, runs the matrix, writes the README, commits and gives you the branch link.
+## Results
 
-## Usage by hand
+<!-- matrix:start -->
+_Run on 2026-12-14, database: mongodb, Node 24.24.0. Tests assert the correct behaviour, so a failing test means the bug is present._
 
-Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).
+| Asked for | Version | Result | Integration |
+|---|---|---|---|
+| `3.96.0` | [`3.96.0`](apps/v3.96.0) | **🐛 reproduced** | 🐛 reproduced |
+| `v4-canary` | [`4.0.0-canary.20261213`](apps/v4.0.0-canary.20261213) | **🐛 reproduced** | 🐛 reproduced |
+
+<details><summary>Failures</summary>
+
+- `3.96.0` integration: "Publish in French" does not publish an English page with an empty required field: AssertionError: published English page: [{"text":"EN 1"},{"text":null}]: expected [ { blockType: 'content', …(2) } ] to deeply equal []
+- `4.0.0-canary.20261213` integration: "Publish in French" does not publish an English page with an empty required field: AssertionError: published English page: [{"text":"EN 1"},{"text":null}]: expected [ { blockType: 'content', …(2) } ] to deeply equal []
+
+</details>
+<!-- matrix:end -->
+
+## Run it
+
+Each folder in `apps/` is Payload's own `templates/blank` pinned to one exact version, with the reproduction in `repro/` (the same layout as `test/_community` in the Payload repo). Each app pins its Node version in `.nvmrc` and its pnpm version in `package.json` (`packageManager`).
 
 ```bash
-git switch -c bug/my-bug
-node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # MongoDB by default; --db sqlite for SQLite
-cd apps/v3.94.2 && nvm use && pnpm install && pnpm dev           # write the repro in repro/, check it
-cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions
-node scripts/matrix.mjs --write                                   # run everything, table into README.md
-node scripts/run.mjs apps/v4.0.0-beta.14 pnpm dev                 # any command in an app, with its Node and pnpm
+cd apps/v4.0.0-canary.20261213
+nvm use && corepack enable   # Node and pnpm versions of this app
+pnpm install
+pnpm dev        # http://localhost:3000/admin, logged in automatically, fresh database on every start
+pnpm test:int   # repro/int.spec.ts
 ```
 
-Version specs: an exact version (`3.94.2`), a dist-tag (`latest`, `beta`, `canary`) or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`). They are resolved against npm when scaffolding, and the exact version becomes the folder name, so the branch keeps meaning the same thing after new releases.
+Database: MongoDB, no setup needed (MongoDB runs in memory).
 
-## How results are read
+### In the admin panel
 
-Tests in `describe('sanity')` must pass everywhere. Every other test asserts the correct behaviour, so it fails where the bug is present.
+1. `pnpm dev`, open http://localhost:3000/admin/collections/posts/create (English).
+2. Title "English page", add a **Content** block with text "EN 1", **Publish changes**.
+3. Switch to French: title "Page française", block text "FR 1", publish French.
+4. Still in French, add a second **Content** block with text "FR 2". Use **Publish in French** from the publish menu.
+5. Switch to English: the published page has a second block with an empty, required text. `GET /api/posts/<id>?locale=en` shows it.
 
-| Result | Meaning |
+## Files
+
+| File | What it is |
 |---|---|
-| 🐛 reproduced | a bug test failed, sanity passed |
-| ✅ not reproduced | all bug tests passed |
-| ⚠️ setup error | sanity failed or the suite crashed: says nothing about the bug |
+| `repro/repro.config.ts` | The bug's config (collections, fields, hooks...). Same in every version. |
+| `repro/int.spec.ts` | `bug` tests assert the correct behaviour, so they fail where the bug is present. `sanity` tests must pass everywhere. |
+| `repro/e2e.spec.ts` | Admin panel tests, same convention. |
+| `repro/config.ts` | The blank template's config for that version, with the DB adapter, auto-login and seed added. |
 
-## CI
+To move it into `test/_community` of the Payload repo: copy `repro/collections/*` and the contents of `repro.config.ts` into `test/_community/config.ts`, and the `bug` tests into `test/_community/int.spec.ts` / `e2e.spec.ts`.
 
-On every push to a branch other than `main`, `.github/workflows/matrix.yml` runs each app in its own job and writes the table to the run summary. As in Payload's CI, a failing test makes its job red: a version that reproduces the bug (🐛) or has a setup error (⚠️) shows a red job, a version where the bug is fixed (✅) a green one. The table in the summary tells 🐛 and ⚠️ apart. E2E tests run when `repro/e2e.spec.ts` was changed from the starter file (or always/never via "Run workflow").
+## Version differences
 
-## Databases
-
-- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. Set `DATABASE_URL` to use your own server instead.
-- `sqlite` (`--db sqlite`): a file in `apps/<app>/.db/`, wiped on every start.
-- Postgres is not supported yet.
-
-## Node and pnpm
-
-When scaffolding, each app gets the toolchain its Payload version asks for in its template's `engines`:
-
-- `apps/<app>/.nvmrc`: an exact Node version. By default the newest Node 24 release, the oldest major Payload 4 supports, so every version runs on the same Node and Node isn't a difference between them. `--node 22` (or an exact version) overrides it.
-- `"packageManager": "pnpm@<version>"` in the app's `package.json`, used by corepack.
-
-`scripts/matrix.mjs` switches automatically: it takes the app's Node from nvm (installing it if needed) and runs `pnpm` through that Node's corepack. By hand, run `nvm use` in the app folder; with `corepack enable` once, `pnpm` then follows `packageManager`. CI reads the same two files.
-
-## Notes
-
-- Date-stamped canaries (`4.0.0-canary.YYYYMMDD`) have no git tag, so their template comes from `main` at scaffold time. The commit is recorded in the app's `package.json` under `repro.template`.
-- Payload 4 requires Node 24.22.3+ (3.x also runs on 22), and its Local API no longer defaults `overrideAccess` to `true`: pass it explicitly.
+None.
