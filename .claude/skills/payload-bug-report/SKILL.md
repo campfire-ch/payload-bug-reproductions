@@ -7,7 +7,7 @@ description: Write a ready-to-paste GitHub issue for the Payload team from a rep
 
 Payload has no report format in its reproduction guide, but its GitHub issue form is one: `.github/ISSUE_TEMPLATE/1.bug_report_v3.yml` ("Functionality Bug (v3)"). Its fields are, in order: **Describe the Bug**, **Link to the code that reproduces this issue** (required, must not 404), **Reproduction Steps**, **Which area(s) are affected?**, **Environment Info** (output of `pnpm payload info`, exact versions, never "latest"). Payload uses the steps to write an integration test, so they must be followable as written.
 
-`template/BUG_REPORT.md` follows that form section by section, so the user can paste each section into the matching field. Every report from this skill has the same structure; only the content changes.
+`.claude/skills/payload-bug-report/report-template.md` follows that form section by section, so the user can paste each section into the matching field. Every report from this skill has the same structure; only the content changes.
 
 ## Steps
 
@@ -89,7 +89,7 @@ Remove anything private: no emails or names other than the dev user (`dev@payloa
 
 ### 4. Write the report
 
-Copy `template/BUG_REPORT.md` to `BUG_REPORT.md` at the branch root and fill every `{{...}}`. When done, there must be no `{{` left.
+Copy `.claude/skills/payload-bug-report/report-template.md` to `BUG_REPORT.md` at the branch root and fill every `{{...}}`. When done, there must be no `{{` left.
 
 - `TITLE`: what goes wrong, in one line, with the feature name. Not "Bug in localization". E.g. `` `publishAllLocales` publishes locales without validating their fields ``. Prefix `[v4]` when the bug only affects 4.x.
 - `SUMMARY`: two to four sentences: the setup in words, the action, what goes wrong and why it matters to users. Factual, no speculation about the cause unless you read the source and say so.

@@ -2,7 +2,7 @@
 Bug report for Payload's GitHub issue form "Functionality Bug (v3)"
 (https://github.com/payloadcms/payload/issues/new?template=1.bug_report_v3.yml).
 Each "##" section below is one field of that form, in the same order: paste each one into its field.
-Written by the payload-bug-report skill. Remove this comment before pasting.
+Template of the payload-bug-report skill. Remove this comment before pasting.
 -->
 
 **Title:** {{TITLE}}

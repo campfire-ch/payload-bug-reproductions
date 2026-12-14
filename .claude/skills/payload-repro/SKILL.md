@@ -93,7 +93,7 @@ Known Payload 3 → 4 differences:
 
 ### 7. README
 
-Copy `template/BUG_README.md` to `README.md` (replace the tooling README on this branch) and fill every `{{...}}`:
+Copy `.claude/skills/payload-repro/readme-template.md` to `README.md` (replace the tooling README on this branch) and fill every `{{...}}`:
 
 - `TITLE`: the bug in one line. `ISSUE_LINE`: link to the issue, or remove the line.
 - `DESCRIPTION`, `EXPECTED`, `ACTUAL`: short, factual.
