@@ -1,20 +1,24 @@
-# "Publish in French" publishes an invalid English page through a shared (non-localized) layout
+# "Publish in {locale}" changes the published content of every other locale through a shared (non-localized) layout
 
 Follow-up to the `publishAllLocales` validation report (branch `bug/publish-all-locales-skips-validation`).
 
 ## The bug
 
-With `experimental.localizeStatus` and `versions.drafts.localizeStatus`, a page has a localized required `title` and a **non-localized** `layout` blocks field. Each block has a localized, `required` `text`. The layout is shared by every locale, so a change made while editing French also changes the published English page.
+Status is localized per locale. A page has a localized required `title` and a **non-localized** `layout` blocks field: the structure is shared, so every locale has the same blocks. Each block has a localized, `required` `text`.
 
-1. The page is published in `en` and `fr` with one block (`text: { en: 'EN 1', fr: 'FR 1' }`).
-2. The French editor adds a second block and fills its text in French only (`FR 2`).
+1. The page is published in `en` and `fr`.
+2. The French editor adds or removes a block and saves a draft. Both locales become `draft` in the latest version and the live page does not change. That part is fine.
 3. They click **Publish in French** (`publishSpecificLocale: 'fr'`).
 
-Editors read "Publish in French" as "only French changes". The shared layout changes the English page as well, and only French is validated, so the English page goes live with a block whose required `text` is empty.
+The live English page changes too, without validation and without a warning:
 
-**Expected:** The publish is rejected (or at least the editor is warned) as long as the shared layout would leave another published locale invalid. The published English page keeps only valid blocks.
+- **Block removed:** the block disappears from the published English page.
+- **Block added:** the published English page gets a block whose required `text` is empty.
+- **Version history:** the newest version ("current draft") has the same layout as the published one, so comparing it with the version before it does not show the removed block. The removal is only visible two versions back. That version also has `_status.en: "draft"` while English is live with that content.
 
-**Actual:** The publish succeeds. The published English page now has `layout: [{ text: "EN 1" }, { text: null }]`: a second block with an empty required field. No warning, no validation error. Same in 3.96.0 and 4.0.0-canary.20261213.
+**Expected:** "Publish in French" validates the shared fields for every published locale and fails with a validation error if one of them would become invalid. A change to a shared field that affects other published locales should at least be shown to the editor before publishing. The published English page does not change without that.
+
+**Actual:** The publish succeeds. English loses the removed block or gets an empty required block. Same in 3.96.0 and 4.0.0-canary.20261213.
 
 ## Results
 
@@ -52,10 +56,14 @@ Database: MongoDB, no setup needed (MongoDB runs in memory).
 ### In the admin panel
 
 1. `pnpm dev`, open http://localhost:3000/admin/collections/posts/create (English).
-2. Title "English page", add a **Content** block with text "EN 1", **Publish changes**.
-3. Switch to French: title "Page française", block text "FR 1", publish French.
-4. Still in French, add a second **Content** block with text "FR 2". Use **Publish in French** from the publish menu.
-5. Switch to English: the published page has a second block with an empty, required text. `GET /api/posts/<id>?locale=en` shows it.
+2. Title "English page", two **Content** blocks with text "EN A" and "EN B", **Publish changes**.
+3. Switch to French: title "Page française", block texts "FR A" and "FR B", publish French.
+4. Still in French, remove the second block, **Save draft**.
+5. Use **Publish in French** from the publish menu. No warning.
+6. Switch to English: block "EN B" is gone from the published page (`GET /api/posts/<id>?locale=en`).
+7. Open **Versions**: the newest entry looks like a status change only; the removal shows two versions back.
+
+Adding a block in step 4 (filled in French only) gives the other case: the published English page gets a block with an empty, required text.
 
 ## Files
 
@@ -71,3 +79,4 @@ To move it into `test/_community` of the Payload repo: copy `repro/collections/*
 ## Version differences
 
 - `4.0.0-canary.20261213`: per-locale draft status is automatic in Payload 4. `experimental.localizeStatus` and `versions.drafts.localizeStatus` do not exist there (Payload sets `localizeStatus` itself because the collection has localized fields), so this app has its own `repro/repro.config.ts` and `repro/collections/Posts.ts` without them, listed under `repro.localFiles` in its `package.json`. Payload ignores unknown config keys at runtime, so the earlier version passed the tests but failed `tsc`.
+- 3.96.0 writes extra version rows when publishing one locale (`snapshot: true`, `publishedLocale`); 4.0.0-canary.20261213 does not. The published content and the version history symptom are the same.

@@ -86,39 +86,91 @@ describe('sanity', () => {
   })
 })
 
+// What the French editor does: save the changed shared layout as a draft, then "Publish in French"
+// (publishSpecificLocale), as the admin panel sends it.
+const saveDraftThenPublishFrench = async (id: number | string, layout: any[]) => {
+  await payload.update({
+    collection: postsSlug,
+    data: { _status: 'draft', layout, title: 'Page française' },
+    draft: true,
+    id,
+    locale: 'fr',
+    overrideAccess: true,
+  })
+  return payload.update({
+    collection: postsSlug,
+    data: { _status: 'published', layout, title: 'Page française' },
+    id,
+    locale: 'fr',
+    overrideAccess: true,
+    publishSpecificLocale: 'fr',
+  } as any)
+}
+
+const englishTexts = (doc: any) => doc.layout.map((block: any) => block.text ?? null)
+
 describe('bug', () => {
-  it('"Publish in French" does not publish an English page with an empty required field', async () => {
+  it('"Publish in French" fails validation when the shared layout leaves English with an empty required field', async () => {
     const { blockId, id } = await createPublishedInBothLocales()
-    // The French editor adds a block to the shared layout and fills it in French only.
-    const frenchLayout = [
+    // The French editor adds a block and fills it in French only: text.en (required) stays empty.
+    const publish = saveDraftThenPublishFrench(id, [
       { blockType: 'content' as const, id: blockId, text: 'FR 1' },
       { blockType: 'content' as const, text: 'FR 2' },
-    ]
+    ])
+    const error = await publish.then(
+      () => null,
+      (err: unknown) => err,
+    )
+    const english = englishTexts(await readPublished(id, 'en'))
+    expect(
+      error,
+      `the publish succeeded; published English page: ${JSON.stringify(english)}`,
+    ).toBeInstanceOf(Error)
+    expect(english).toEqual(['EN 1'])
+  })
+
+  it('"Publish in French" does not remove a block from the published English page', async () => {
+    const { blockId, id } = await createPublishedInBothLocales()
+    const second: any = await payload.update({
+      collection: postsSlug,
+      data: {
+        _status: 'published',
+        layout: [
+          { blockType: 'content' as const, id: blockId, text: 'EN 1' },
+          { blockType: 'content' as const, text: 'EN 2' },
+        ],
+      },
+      id,
+      locale: 'en',
+      overrideAccess: true,
+      publishSpecificLocale: 'en',
+    } as any)
+    const secondId = second.layout[1].id
     await payload.update({
       collection: postsSlug,
-      data: { _status: 'draft', layout: frenchLayout, title: 'Page française' },
-      draft: true,
+      data: {
+        _status: 'published',
+        layout: [
+          { blockType: 'content' as const, id: blockId, text: 'FR 1' },
+          { blockType: 'content' as const, id: secondId, text: 'FR 2' },
+        ],
+      },
       id,
       locale: 'fr',
       overrideAccess: true,
-    })
-    // "Publish in French" (publishSpecificLocale), as the admin panel sends it.
-    await payload
-      .update({
-        collection: postsSlug,
-        data: { _status: 'published', layout: frenchLayout, title: 'Page française' },
-        id,
-        locale: 'fr',
-        overrideAccess: true,
-        publishSpecificLocale: 'fr',
-      } as any)
-      .catch(() => undefined) // rejecting the publish is an acceptable outcome
+      publishSpecificLocale: 'fr',
+    } as any)
+    expect(englishTexts(await readPublished(id, 'en'))).toEqual(['EN 1', 'EN 2'])
 
-    const english = await readPublished(id, 'en')
-    const invalidBlocks = english.layout.filter((block: any) => !block.text)
-    expect(
-      invalidBlocks,
-      `published English page: ${JSON.stringify(english.layout.map((b: any) => ({ text: b.text ?? null })))}`,
-    ).toEqual([])
+    // The French editor removes the second block, saves a draft and publishes French only.
+    await saveDraftThenPublishFrench(id, [
+      { blockType: 'content' as const, id: blockId, text: 'FR 1' },
+    ]).catch(
+      () => undefined, // rejecting the publish is acceptable too
+    )
+    expect(englishTexts(await readPublished(id, 'en')), 'published English page').toEqual([
+      'EN 1',
+      'EN 2',
+    ])
   })
 })

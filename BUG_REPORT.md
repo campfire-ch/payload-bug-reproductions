@@ -1,25 +1,59 @@
-<!--
-Bug report for Payload's GitHub issue form "Functionality Bug (v3)"
-(https://github.com/payloadcms/payload/issues/new?template=1.bug_report_v3.yml).
-Each "##" section below is one field of that form, in the same order: paste each one into its field.
-Written by the payload-bug-report skill. Remove this comment before pasting.
--->
+<!-- Bug report for Payload's issue form "Functionality Bug (v3)": paste each "##" section into its field. -->
 
-**Title:** "Publish in {locale}" publishes other locales with empty required fields when a shared (non-localized) blocks field changes
+**Title:** "Publish in {locale}" changes the published content of all other locales through a non-localized blocks field, without validating them
 
 ## Describe the Bug
 
-Status is localized per locale. A collection has a **non-localized** `layout` blocks field, and each block has a localized, `required` text field. The layout is shared, so when a French editor adds a block and clicks **Publish in French**, the new block also lands on the published English page. Only French is validated, so the English page goes live with a block whose required field is empty. Editors read "Publish in French" as "only French changes" and get no warning.
+Status is localized per locale. A collection has a **non-localized** `layout` blocks field, so every locale shares the same structure, and each block has a localized, `required` text field. When a French editor adds or removes a block, saves a draft and clicks **Publish in French**, the live English page changes as well. English is not validated, and the editor gets no warning.
 
-**Expected:** The publish is rejected, or the editor is at least warned, when the change to the shared field would leave another published locale invalid. The published English page keeps only valid blocks.
+"Publish in French" reads as "only French changes". In practice it publishes the shared layout for every locale. Making `layout` localized would avoid this, but then the locales can no longer be kept in the same structure, which is why the field is shared.
 
-**Actual:** The publish succeeds without an error. The published English `layout` gets a second block with no `text.en` (`text` is `{ "fr": "FR 2" }`), although `text` is `required`. `_status.en` stays `"published"`.
+Saving the draft behaves as expected: both locales become `draft` in the latest version and the live page does not change. The problem starts with the single-locale publish.
+
+**Expected:** "Publish in French" validates the non-localized fields against every published locale and fails with a validation error if another locale would become invalid (here: a block with an empty required `text.en`). When the change to a shared field also changes other published locales (a block added or removed), the editor is told before publishing.
+
+**Actual:** The publish succeeds without an error or warning, in both cases:
+
+- **Block removed:** the published English `layout` loses the block (`["EN A", "EN B"]` → `["EN A"]`).
+- **Block added (French text only):** the published English `layout` gets a block with no `text.en` (`["EN 1", null]`), although `text` is `required`.
+
+The version history then hides the removal: the newest version ("current draft") has the same layout as the published one, so the comparison with the version before it shows no removed block, only the status change. That newest version also has `_status.en: "draft"` while English is live with that content.
 
 ### Evidence
 
-Published document (`findByID`, `locale: 'all'`, `draft: false`) before and after "Publish in French". Captured in `4.0.0-canary.20261213`, identical in `3.96.0`. Trimmed to `layout[].text`; `_status` (`{ "en": "published", "fr": "published" }`) and `title` are the same before and after.
+**Block removed:** the document read with `locale: 'all'`, captured in `3.96.0` (`4.0.0-canary.20261213` gives the same published and draft data). Trimmed to `_status` and `layout[].text`.
 
-The action:
+Published in both locales, two blocks:
+
+```json
+{
+  "_status": { "en": "published", "fr": "published" },
+  "layout": [
+    { "en": "EN A", "fr": "FR A" },
+    { "en": "EN B", "fr": "FR B" }
+  ]
+}
+```
+
+After the French editor removes block B and saves a draft (`locale: 'fr', draft: true`), the live page is unchanged, and the latest draft has both locales in `draft`:
+
+```json
+{
+  "published": {
+    "_status": { "en": "published", "fr": "published" },
+    "layout": [
+      { "en": "EN A", "fr": "FR A" },
+      { "en": "EN B", "fr": "FR B" }
+    ]
+  },
+  "latestDraft": {
+    "_status": { "en": "draft", "fr": "draft" },
+    "layout": [{ "en": "EN A", "fr": "FR A" }]
+  }
+}
+```
+
+After "Publish in French":
 
 ```ts
 await payload.update({
@@ -30,55 +64,65 @@ await payload.update({
   data: {
     _status: 'published',
     title: 'Page française',
-    layout: [
-      { blockType: 'content', id: blockId, text: 'FR 1' },
-      { blockType: 'content', text: 'FR 2' },
-    ],
+    layout: [{ blockType: 'content', id: blockA, text: 'FR A' }],
   },
   overrideAccess: true,
 })
-// resolves, no ValidationError
+// resolves, no error
 ```
 
-Before (published `layout`):
-
 ```json
-[
-  {
-    "text": {
-      "en": "EN 1",
-      "fr": "FR 1"
-    }
+{
+  "published": {
+    "_status": { "en": "published", "fr": "published" },
+    "layout": [{ "en": "EN A", "fr": "FR A" }]
+  },
+  "latestDraft": {
+    "_status": { "en": "draft", "fr": "published" },
+    "layout": [{ "en": "EN A", "fr": "FR A" }]
   }
-]
+}
 ```
 
-After (published `layout`; the second block has no `en` text):
+Block B is gone from the published English page.
+
+**Version history:** `findVersions` for the document, newest first, in `4.0.0-canary.20261213`, trimmed to `latest`, `_status` and `layout[].text`. The removal is only visible between rows 2 and 3:
 
 ```json
 [
   {
-    "text": {
-      "en": "EN 1",
-      "fr": "FR 1"
-    }
+    "latest": true,
+    "_status": { "en": "draft", "fr": "published" },
+    "layout": [{ "en": "EN A", "fr": "FR A" }]
+  },
+  { "_status": { "en": "draft", "fr": "draft" }, "layout": [{ "en": "EN A", "fr": "FR A" }] },
+  {
+    "_status": { "en": "published", "fr": "published" },
+    "layout": [
+      { "en": "EN A", "fr": "FR A" },
+      { "en": "EN B", "fr": "FR B" }
+    ]
   },
   {
-    "text": {
-      "fr": "FR 2"
-    }
+    "_status": { "en": "published", "fr": "draft" },
+    "layout": [{ "en": "EN A" }, { "en": "EN B" }]
   }
 ]
 ```
 
-Failing test in the reproduction (`repro/int.spec.ts`, same in both versions):
+3.96.0 writes two more rows with `snapshot: true` / `publishedLocale: "fr"` but shows the same pattern.
+
+<!-- screenshot: Versions list and the "current draft" comparison after removing a block and clicking "Publish in French" -->
+
+**Failing tests** (`repro/int.spec.ts`, same output in both versions):
 
 ```text
-"Publish in French" does not publish an English page with an empty required field
-AssertionError: published English page: [{"text":"EN 1"},{"text":null}]: expected [ { blockType: 'content', …(2) } ] to deeply equal []
-```
+"Publish in French" fails validation when the shared layout leaves English with an empty required field
+AssertionError: the publish succeeded; published English page: ["EN 1",null]: expected null to be an instance of Error
 
-CI run on the branch, both versions reproduce: https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49285805617
+"Publish in French" does not remove a block from the published English page
+AssertionError: published English page: expected [ 'EN 1' ] to deeply equal [ 'EN 1', 'EN 2' ]
+```
 
 ### Affected versions
 
@@ -89,7 +133,7 @@ Broken in every version tested, including the latest v4 canary.
 | [`3.96.0`](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-one-locale-changes-shared-layout/apps/v3.96.0)                               | 🐛 reproduced |
 | [`4.0.0-canary.20261213`](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-one-locale-changes-shared-layout/apps/v4.0.0-canary.20261213) | 🐛 reproduced |
 
-3.96.0 sets `experimental.localizeStatus` and `versions.drafts.localizeStatus`. In 4.0 per-locale status is automatic, so those flags are left out there.
+3.96.0 needs `experimental.localizeStatus` and `versions.drafts.localizeStatus`. In 4.0 per-locale status is automatic, so those flags are left out there.
 
 ### Minimal setup
 
@@ -108,7 +152,7 @@ collections: [
       { name: 'title', type: 'text', localized: true, required: true },
       {
         name: 'layout',
-        type: 'blocks', // not localized: shared by every locale
+        type: 'blocks', // not localized: every locale has the same blocks
         blocks: [
           {
             slug: 'content',
@@ -121,7 +165,7 @@ collections: [
 ],
 ```
 
-Related: [`publishAllLocales` publishes locales without validating their fields](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-all-locales-skips-validation). In that bug, publishing every locale validates only the current one. That one is fixed in 4.0. This report is the single-locale case, through a shared field, and it is not fixed.
+Related: [`publishAllLocales` publishes locales without validating their fields](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-all-locales-skips-validation). There, publishing every locale validates only the current one, and 4.0 fixes it with the new validate operation. This report is the single-locale publish, where a shared field changes the other locales, and it still happens in 4.0.
 
 ## Link to the code that reproduces this issue
 
@@ -132,11 +176,14 @@ Start with [`apps/v4.0.0-canary.20261213`](https://github.com/campfire-ch/payloa
 ## Reproduction Steps
 
 1. `pnpm dev`, open http://localhost:3000/admin/collections/posts/create in English (logged in automatically as `dev@payloadcms.com`).
-2. Title "English page", add a **Content** block with text "EN 1", click **Publish changes**.
-3. Switch the locale to French. Title "Page française", block text "FR 1", publish French.
-4. Still in French, add a second **Content** block with text "FR 2".
-5. Open the publish menu and click **Publish in French**. The publish succeeds without a warning.
-6. Switch to English: the published page now has a second block with an empty, required text. `GET /api/posts/<id>?locale=en` shows it.
+2. Title "English page", add two **Content** blocks with text "EN A" and "EN B", click **Publish changes**.
+3. Switch the locale to French. Title "Page française", block texts "FR A" and "FR B", publish French.
+4. Still in French, remove the second block and click **Save draft**. The live page is unchanged, both locales show as draft.
+5. Open the publish menu and click **Publish in French**. No warning.
+6. Switch to English: block "EN B" is gone from the published page. `GET /api/posts/<id>?locale=en` shows one block.
+7. Open **Versions** and compare the newest version ("current draft") with the previous one: the removal does not show.
+
+For the validation case, add a block in step 4 instead and fill its text in French only. After step 5 the published English page has a block with an empty, required text.
 
 Or run the test (it asserts the expected behaviour, so it fails while the bug is present):
 
