@@ -30,6 +30,12 @@ The `payload-repro` skill (`.claude/skills/payload-repro/SKILL.md`) does the who
 
 It creates the branch, scaffolds the apps, writes and checks the reproduction, runs the matrix, writes the README, commits and gives you the branch link.
 
+Then, on that branch, the `payload-bug-report` skill (`.claude/skills/payload-bug-report/SKILL.md`) writes the GitHub issue:
+
+> Create a bug report.
+
+It follows the fields of Payload's issue form ("Functionality Bug (v3)": description, reproduction link, reproduction steps, affected areas, `payload info`), with the branch link, how to run it, the version results (one version or a matrix) and evidence captured from the run: documents from the database, failing test output, the CI run. It writes `BUG_REPORT.md` on the branch (template: `template/BUG_REPORT.md`) and gives you the text ready to paste.
+
 ## Usage by hand
 
 Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).

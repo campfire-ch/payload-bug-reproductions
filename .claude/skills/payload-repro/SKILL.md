@@ -119,7 +119,7 @@ Give the user:
 
 1. The branch URL: `https://github.com/<owner>/<repo>/tree/<branch>` (from `git remote get-url origin`).
 2. The result in one line, e.g. "Broken in 3.94.2 and 3.96.0, fixed in 4.0.0-beta.14 and canary".
-3. A short draft for the GitHub issue: description, expected/actual, the results table, the branch link and "`cd apps/<MAIN_APP> && nvm use && corepack enable && pnpm i && pnpm test:int`".
+3. That they can say "create a bug report": the payload-bug-report skill writes the ready-to-paste GitHub issue with evidence.
 
 ## Adding a version later
 
