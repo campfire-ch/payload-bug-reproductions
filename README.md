@@ -21,10 +21,10 @@ Editors read "Publish in French" as "only French changes". The shared layout cha
 <!-- matrix:start -->
 _Run on 2026-12-14, database: mongodb, Node 24.24.0. Tests assert the correct behaviour, so a failing test means the bug is present._
 
-| Asked for | Version | Result | Integration |
-|---|---|---|---|
-| `3.96.0` | [`3.96.0`](apps/v3.96.0) | **🐛 reproduced** | 🐛 reproduced |
-| `v4-canary` | [`4.0.0-canary.20261213`](apps/v4.0.0-canary.20261213) | **🐛 reproduced** | 🐛 reproduced |
+| Asked for | Version | Result | Types | Integration |
+|---|---|---|---|---|
+| `3.96.0` | [`3.96.0`](apps/v3.96.0) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| `v4-canary` | [`4.0.0-canary.20261213`](apps/v4.0.0-canary.20261213) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
 
 <details><summary>Failures</summary>
 
@@ -69,4 +69,4 @@ To move it into `test/_community` of the Payload repo: copy `repro/collections/*
 
 ## Version differences
 
-None.
+- `4.0.0-canary.20261213`: per-locale draft status is automatic in Payload 4. `experimental.localizeStatus` and `versions.drafts.localizeStatus` do not exist there (Payload sets `localizeStatus` itself because the collection has localized fields), so this app has its own `repro/repro.config.ts` and `repro/collections/Posts.ts` without them, listed under `repro.localFiles` in its `package.json`. Payload ignores unknown config keys at runtime, so the earlier version passed the tests but failed `tsc`.

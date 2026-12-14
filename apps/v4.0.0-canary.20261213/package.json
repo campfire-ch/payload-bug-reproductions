@@ -81,6 +81,10 @@
       "Media.ts",
       "Tags.ts",
       "Users.ts"
+    ],
+    "localFiles": [
+      "repro.config.ts",
+      "collections/Posts.ts"
     ]
   }
 }

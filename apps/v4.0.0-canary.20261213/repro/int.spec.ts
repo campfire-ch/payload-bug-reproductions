@@ -87,8 +87,8 @@ describe('bug', () => {
     const { blockId, id } = await createPublishedInBothLocales()
     // The French editor adds a block to the shared layout and fills it in French only.
     const frenchLayout = [
-      { blockType: 'content', id: blockId, text: 'FR 1' },
-      { blockType: 'content', text: 'FR 2' },
+      { blockType: 'content' as const, id: blockId, text: 'FR 1' },
+      { blockType: 'content' as const, text: 'FR 2' },
     ]
     await payload.update({
       collection: postsSlug,
