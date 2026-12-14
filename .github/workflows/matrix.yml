@@ -1,0 +1,82 @@
+name: Reproduction matrix
+
+# Runs every app in apps/ and posts a table (reproduced / not reproduced / setup error per version)
+# to the run's summary. Bug branches only: main holds no apps.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: 'E2E tests: auto (only if repro/e2e.spec.ts was changed), always or never'
+        type: choice
+        options: [auto, always, never]
+        default: auto
+
+concurrency:
+  group: matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: apps
+        run: echo "apps=$(node -e "const fs=require('fs');console.log(JSON.stringify(fs.existsSync('apps')?fs.readdirSync('apps').filter(d=>fs.existsSync('apps/'+d+'/package.json')):[]))")" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: discover
+    if: needs.discover.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.discover.outputs.apps) }}
+    name: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/${{ matrix.app }}/pnpm-lock.yaml
+      - name: Run reproduction
+        run: |
+          case "${{ inputs.e2e || 'auto' }}" in
+            always) E2E=--e2e ;;
+            never)  E2E= ;;
+            *)      E2E=--e2e-auto ;;
+          esac
+          node scripts/matrix.mjs $E2E --json result-${{ matrix.app }}.json apps/${{ matrix.app }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.app }}
+          path: result-${{ matrix.app }}.json
+          if-no-files-found: ignore
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.app }}
+          path: apps/${{ matrix.app }}/test-results
+          if-no-files-found: ignore
+
+  report:
+    needs: test
+    if: always() && needs.test.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          merge-multiple: true
+          path: results
+      - run: node scripts/matrix.mjs --report results/*.json

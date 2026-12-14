@@ -1,0 +1,13 @@
+node_modules/
+.matrix/
+.db/
+.next/
+test-results/
+playwright-report/
+blob-report/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.DS_Store
+# written by `next dev`
+apps/*/AGENTS.md

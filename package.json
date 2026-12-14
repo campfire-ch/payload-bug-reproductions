@@ -1,0 +1,15 @@
+{
+  "name": "payload-bugs",
+  "private": true,
+  "type": "module",
+  "description": "Reproduce Payload CMS bugs in several versions at once",
+  "scripts": {
+    "scaffold": "node scripts/scaffold.mjs",
+    "sync": "node scripts/sync.mjs",
+    "matrix": "node scripts/matrix.mjs"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
