@@ -14,10 +14,16 @@ if (!fromArg) {
   process.exit(2)
 }
 const from = path.resolve(ROOT, fromArg)
-const targets = toArgs.length ? toArgs.map((t) => path.resolve(ROOT, t)) : listApps().map((a) => a.dir).filter((d) => d !== from)
+const targets = toArgs.length
+  ? toArgs.map((t) => path.resolve(ROOT, t))
+  : listApps()
+      .map((a) => a.dir)
+      .filter((d) => d !== from)
 
 for (const to of targets) {
   const { copied, kept } = copyShared(from, to)
   const keptNote = kept.length ? `, kept its own ${kept.join(', ')} (repro.localFiles)` : ''
-  console.log(`${path.relative(ROOT, from)} -> ${path.relative(ROOT, to)}: ${copied.length} files${keptNote}`)
+  console.log(
+    `${path.relative(ROOT, from)} -> ${path.relative(ROOT, to)}: ${copied.length} files${keptNote}`,
+  )
 }

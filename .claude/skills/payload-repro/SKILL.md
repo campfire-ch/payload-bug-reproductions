@@ -108,6 +108,7 @@ Then `node scripts/matrix.mjs --write --no-install` to put the results table in.
 Commit everything except ignored files. Each app's `pnpm-lock.yaml` must be committed (it pins Next, React and every transitive dependency):
 
 ```bash
+npx --yes prettier@3.7.4 --write .            # format first: same Prettier as the editor, .prettierrc.json
 git add -A && git commit -m "repro: <summary>"
 git push -u origin HEAD        # only if a remote exists; ask before the first push of the session
 git switch main

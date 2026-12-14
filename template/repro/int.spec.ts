@@ -28,7 +28,9 @@ afterAll(async () => {
 
 describe('sanity', () => {
   it('local API works', async () => {
-    const doc = await payload.create({ collection: postsSlug, data: { title: 'LOCAL API EXAMPLE' },
+    const doc = await payload.create({
+      collection: postsSlug,
+      data: { title: 'LOCAL API EXAMPLE' },
       overrideAccess: true, // explicit: the default changed in Payload 4
     })
     expect(doc.title).toEqual('LOCAL API EXAMPLE')

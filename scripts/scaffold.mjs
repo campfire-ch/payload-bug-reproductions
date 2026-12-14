@@ -38,11 +38,20 @@ const from = opt('--from', null)
 const force = flag('--force')
 const specs = args
 if (!specs.length || !['sqlite', 'mongodb'].includes(db)) {
-  console.error('usage: node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major|version>] [--force] [--from apps/<app>] <spec...>')
+  console.error(
+    'usage: node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major|version>] [--force] [--from apps/<app>] <spec...>',
+  )
   process.exit(2)
 }
 
-const TEMPLATE_DROP = ['Dockerfile', 'docker-compose.yml', '.yarnrc', '.env.example', 'README.md', 'tests']
+const TEMPLATE_DROP = [
+  'Dockerfile',
+  'docker-compose.yml',
+  '.yarnrc',
+  '.env.example',
+  'README.md',
+  'tests',
+]
 
 function sh(cmd, argv, cwd) {
   return execFileSync(cmd, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -52,7 +61,18 @@ const templateCache = new Map()
 function fetchTemplate(ref) {
   if (templateCache.has(ref)) return templateCache.get(ref)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'payload-template-'))
-  sh('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', ref, 'https://github.com/payloadcms/payload', dir])
+  sh('git', [
+    'clone',
+    '-q',
+    '--depth',
+    '1',
+    '--filter=blob:none',
+    '--sparse',
+    '--branch',
+    ref,
+    'https://github.com/payloadcms/payload',
+    dir,
+  ])
   sh('git', ['sparse-checkout', 'set', '--no-cone', 'templates/blank/'], dir)
   const commit = sh('git', ['rev-parse', 'HEAD'], dir).trim()
   const result = { dir: path.join(dir, 'templates/blank'), commit }
@@ -62,14 +82,22 @@ function fetchTemplate(ref) {
 
 function replaceOnce(text, pattern, replacement, what) {
   const next = text.replace(pattern, replacement)
-  if (next === text) throw new Error(`Could not patch ${what}: pattern ${pattern} not found. The blank template changed; update scripts/scaffold.mjs.`)
+  if (next === text)
+    throw new Error(
+      `Could not patch ${what}: pattern ${pattern} not found. The blank template changed; update scripts/scaffold.mjs.`,
+    )
   return next
 }
 
 function patchConfig(src) {
   let c = src
   if (db === 'sqlite') {
-    c = replaceOnce(c, /import \{ mongooseAdapter \} from '@payloadcms\/db-mongodb'\n/, `import { sqliteAdapter } from '@payloadcms/db-sqlite'\n`, 'db import')
+    c = replaceOnce(
+      c,
+      /import \{ mongooseAdapter \} from '@payloadcms\/db-mongodb'\n/,
+      `import { sqliteAdapter } from '@payloadcms/db-sqlite'\n`,
+      'db import',
+    )
     c = replaceOnce(
       c,
       /db: mongooseAdapter\(\{[\s\S]*?\}\),/,
@@ -80,9 +108,19 @@ function patchConfig(src) {
   if (db === 'mongodb') {
     // like test/generateDatabaseAdapter.ts in the Payload repo: build indexes before Payload is ready,
     // otherwise the first writes can race the index builds ("Unable to acquire IX lock")
-    c = replaceOnce(c, /db: mongooseAdapter\(\{\n(\s*)/, `db: mongooseAdapter({\n$1ensureIndexes: true,\n$1`, 'mongodb ensureIndexes')
+    c = replaceOnce(
+      c,
+      /db: mongooseAdapter\(\{\n(\s*)/,
+      `db: mongooseAdapter({\n$1ensureIndexes: true,\n$1`,
+      'mongodb ensureIndexes',
+    )
   }
-  c = replaceOnce(c, /process\.env\.PAYLOAD_SECRET \|\| ''/, `process.env.PAYLOAD_SECRET || 'payload-repro-secret'`, 'secret')
+  c = replaceOnce(
+    c,
+    /process\.env\.PAYLOAD_SECRET \|\| ''/,
+    `process.env.PAYLOAD_SECRET || 'payload-repro-secret'`,
+    'secret',
+  )
   c = replaceOnce(
     c,
     /(\n(\s*)user: Users\.slug,)/,
@@ -124,9 +162,13 @@ function patchPackageJson(pkg, meta) {
   } else {
     pkg.devDependencies['mongodb-memory-server'] = '^12.0.0'
     pkg.pnpm ??= {}
-    pkg.pnpm.onlyBuiltDependencies = [...new Set([...(pkg.pnpm.onlyBuiltDependencies ?? []), 'mongodb-memory-server'])]
+    pkg.pnpm.onlyBuiltDependencies = [
+      ...new Set([...(pkg.pnpm.onlyBuiltDependencies ?? []), 'mongodb-memory-server']),
+    ]
   }
-  pkg.dependencies = Object.fromEntries(Object.entries(pkg.dependencies).sort(([a], [b]) => a.localeCompare(b)))
+  pkg.dependencies = Object.fromEntries(
+    Object.entries(pkg.dependencies).sort(([a], [b]) => a.localeCompare(b)),
+  )
   pkg.scripts.dev = `node repro-db.mjs dev -- ${pkg.scripts.dev}`
   pkg.scripts['test:int'] = `node repro-db.mjs int -- ${pkg.scripts['test:int']}`
   delete pkg.scripts.devsafe
@@ -171,7 +213,9 @@ for (const spec of specs) {
   if (fs.existsSync(homePage)) {
     fs.writeFileSync(
       homePage,
-      fs.readFileSync(homePage, 'utf8').replaceAll("from '@/payload.config'", "from '@payload-config'"),
+      fs
+        .readFileSync(homePage, 'utf8')
+        .replaceAll("from '@/payload.config'", "from '@payload-config'"),
     )
   }
   if (fs.existsSync(path.join(appDir, 'src/payload-types.ts'))) {
@@ -197,7 +241,10 @@ for (const spec of specs) {
     publishedAt: publishedAt(version),
     template: { ref, commit: template.commit, exactMatch: exact },
     db,
-    toolchain: { node: pickNode(templatePkg.engines?.node, nodeOverride), pnpm: pickPnpm(templatePkg.engines?.pnpm) },
+    toolchain: {
+      node: pickNode(templatePkg.engines?.node, nodeOverride),
+      pnpm: pickPnpm(templatePkg.engines?.pnpm),
+    },
     templateCollections,
   }
   const pkg = patchPackageJson(templatePkg, meta)
@@ -217,5 +264,7 @@ for (const spec of specs) {
 if (created.length) {
   console.log(`\nNext: put the bug in one app's repro/ folder, then copy it to the others:`)
   console.log(`  node scripts/sync.mjs apps/v${created[0].version}`)
-  console.log(`Shared files: everything in repro/ except ${SHARED_EXCLUDE.join(', ')} and the template's own collections.`)
+  console.log(
+    `Shared files: everything in repro/ except ${SHARED_EXCLUDE.join(', ')} and the template's own collections.`,
+  )
 }

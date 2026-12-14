@@ -36,6 +36,14 @@ Then, on that branch, the `payload-bug-report` skill (`.claude/skills/payload-bu
 
 It follows the fields of Payload's issue form ("Functionality Bug (v3)": description, reproduction link, reproduction steps, affected areas, `payload info`), with the branch link, how to run it, the version results (one version or a matrix) and evidence captured from the run: documents from the database, failing test output, the CI run. It writes `BUG_REPORT.md` on the branch (template: `.claude/skills/payload-bug-report/report-template.md`) and gives you the text ready to paste.
 
+## Formatting
+
+Same style as Payload (the options of its `oxfmt.config.ts`), in `.prettierrc.json`, so editors with the Prettier extension format files the same way on save. Generated files are listed in `.prettierignore`. Nothing to install: format before every commit with the Prettier version the editor extension bundles:
+
+```bash
+npx --yes prettier@3.7.4 --write .
+```
+
 ## Usage by hand
 
 Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).
@@ -55,11 +63,11 @@ Version specs: an exact version (`3.94.2`), a dist-tag (`latest`, `beta`, `canar
 
 Tests in `describe('sanity')` must pass everywhere. Every other test asserts the correct behaviour, so it fails where the bug is present.
 
-| Result | Meaning |
-|---|---|
-| 🐛 reproduced | a bug test failed, sanity passed |
-| ✅ not reproduced | all bug tests passed |
-| ⚠️ setup error | type errors (`tsc --noEmit`, after `payload generate:types`), sanity failed or the suite crashed: says nothing about the bug |
+| Result            | Meaning                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 🐛 reproduced     | a bug test failed, sanity passed                                                                                             |
+| ✅ not reproduced | all bug tests passed                                                                                                         |
+| ⚠️ setup error    | type errors (`tsc --noEmit`, after `payload generate:types`), sanity failed or the suite crashed: says nothing about the bug |
 
 ## CI
 

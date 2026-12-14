@@ -17,6 +17,10 @@ export async function seed(payload: Payload): Promise<void> {
 
   const posts = await payload.count({ collection: postsSlug, overrideAccess: true })
   if (!posts.totalDocs) {
-    await payload.create({ collection: postsSlug, data: { title: 'example post' } as any, overrideAccess: true })
+    await payload.create({
+      collection: postsSlug,
+      data: { title: 'example post' } as any,
+      overrideAccess: true,
+    })
   }
 }
