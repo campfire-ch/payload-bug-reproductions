@@ -49,7 +49,11 @@ describe('sanity', () => {
 const createPublishedInBothLocales = async () => {
   const doc: any = await payload.create({
     collection: postsSlug,
-    data: { _status: 'published', layout: [{ blockType: 'content', text: 'EN 1' }], title: 'English page' },
+    data: {
+      _status: 'published',
+      layout: [{ blockType: 'content', text: 'EN 1' }],
+      title: 'English page',
+    },
     locale: 'en',
     overrideAccess: true,
   })

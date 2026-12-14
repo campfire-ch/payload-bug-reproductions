@@ -19,11 +19,12 @@ Editors read "Publish in French" as "only French changes". The shared layout cha
 ## Results
 
 <!-- matrix:start -->
+
 _Run on 2026-12-14, database: mongodb, Node 24.24.0. Tests assert the correct behaviour, so a failing test means the bug is present._
 
-| Asked for | Version | Result | Types | Integration |
-|---|---|---|---|---|
-| `3.96.0` | [`3.96.0`](apps/v3.96.0) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| Asked for   | Version                                                | Result            | Types | Integration   |
+| ----------- | ------------------------------------------------------ | ----------------- | ----- | ------------- |
+| `3.96.0`    | [`3.96.0`](apps/v3.96.0)                               | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
 | `v4-canary` | [`4.0.0-canary.20261213`](apps/v4.0.0-canary.20261213) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
 
 <details><summary>Failures</summary>
@@ -58,12 +59,12 @@ Database: MongoDB, no setup needed (MongoDB runs in memory).
 
 ## Files
 
-| File | What it is |
-|---|---|
-| `repro/repro.config.ts` | The bug's config (collections, fields, hooks...). Same in every version. |
-| `repro/int.spec.ts` | `bug` tests assert the correct behaviour, so they fail where the bug is present. `sanity` tests must pass everywhere. |
-| `repro/e2e.spec.ts` | Admin panel tests, same convention. |
-| `repro/config.ts` | The blank template's config for that version, with the DB adapter, auto-login and seed added. |
+| File                    | What it is                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `repro/repro.config.ts` | The bug's config (collections, fields, hooks...). Same in every version.                                              |
+| `repro/int.spec.ts`     | `bug` tests assert the correct behaviour, so they fail where the bug is present. `sanity` tests must pass everywhere. |
+| `repro/e2e.spec.ts`     | Admin panel tests, same convention.                                                                                   |
+| `repro/config.ts`       | The blank template's config for that version, with the DB adapter, auto-login and seed added.                         |
 
 To move it into `test/_community` of the Payload repo: copy `repro/collections/*` and the contents of `repro.config.ts` into `test/_community/config.ts`, and the `bug` tests into `test/_community/int.spec.ts` / `e2e.spec.ts`.
 

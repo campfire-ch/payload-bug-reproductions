@@ -6,7 +6,9 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const DB = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).repro?.db ?? 'sqlite'
+const DB =
+  JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).repro?.db ??
+  'sqlite'
 
 const sep = process.argv.indexOf('--')
 const name = process.argv[2]

@@ -12,7 +12,10 @@ import {
 import { devUser } from '../credentials'
 
 type ValidPath = `/${string}`
-type Handler = (request: Request, args: { params: Promise<{ slug: string[] }> }) => Promise<Response>
+type Handler = (
+  request: Request,
+  args: { params: Promise<{ slug: string[] }> },
+) => Promise<Response>
 
 export class RESTClient {
   private handlers: Record<'DELETE' | 'GET' | 'PATCH' | 'POST', Handler>
@@ -29,7 +32,11 @@ export class RESTClient {
     }
   }
 
-  private request(method: keyof RESTClient['handlers'], path: ValidPath, init: RequestInit & { auth?: boolean } = {}) {
+  private request(
+    method: keyof RESTClient['handlers'],
+    path: ValidPath,
+    init: RequestInit & { auth?: boolean } = {},
+  ) {
     const { auth, ...rest } = init
     const [slugs, query] = path.slice(1).split('?')
     const url = `${this.serverURL}${this.config.routes.api}/${slugs}${query ? `?${query}` : ''}`

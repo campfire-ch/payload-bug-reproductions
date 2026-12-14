@@ -27,7 +27,14 @@ await payload.update({
   id,
   locale: 'fr',
   publishSpecificLocale: 'fr',
-  data: { _status: 'published', title: 'Page française', layout: [{ blockType: 'content', id: blockId, text: 'FR 1' }, { blockType: 'content', text: 'FR 2' }] },
+  data: {
+    _status: 'published',
+    title: 'Page française',
+    layout: [
+      { blockType: 'content', id: blockId, text: 'FR 1' },
+      { blockType: 'content', text: 'FR 2' },
+    ],
+  },
   overrideAccess: true,
 })
 // resolves, no ValidationError
@@ -77,9 +84,9 @@ CI run on the branch, both versions reproduce: https://github.com/campfire-ch/pa
 
 Broken in every version tested, including the latest v4 canary.
 
-| Version | Result |
-|---|---|
-| [`3.96.0`](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-one-locale-changes-shared-layout/apps/v3.96.0) | 🐛 reproduced |
+| Version                                                                                                                                                           | Result        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| [`3.96.0`](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-one-locale-changes-shared-layout/apps/v3.96.0)                               | 🐛 reproduced |
 | [`4.0.0-canary.20261213`](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/publish-one-locale-changes-shared-layout/apps/v4.0.0-canary.20261213) | 🐛 reproduced |
 
 3.96.0 sets `experimental.localizeStatus` and `versions.drafts.localizeStatus`. In 4.0 per-locale status is automatic, so those flags are left out there.
