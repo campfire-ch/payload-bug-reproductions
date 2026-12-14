@@ -11,14 +11,14 @@ Tools (run from the repo root):
 
 - `node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major>] [--from apps/<app>] <spec...>` creates the apps. Each app pins its Node (`.nvmrc`) and pnpm (`packageManager`). Specs: exact (`3.94.2`), dist-tag (`latest`, `beta`, `canary`), or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`).
 - `node scripts/run.mjs apps/<app> <command...>` runs a command in an app with that app's Node and pnpm. Use it for every command inside an app instead of `cd apps/<app> && pnpm ...`.
-- `node scripts/sync.mjs apps/<from>` copies the shared repro files to every other app. `config.ts` and `payload-types.ts` stay per version.
-- `node scripts/matrix.mjs [--e2e | --e2e-auto] [--write] [apps/<app>...]` installs, runs the tests and prints the result per version. It switches to each app's Node through nvm and runs pnpm through corepack by itself. `--write` puts the table in README.md.
+- `node scripts/sync.mjs apps/<from>` copies the shared repro files to every other app. `config.ts` and `payload-types.ts` stay per version, and so do the files a target app lists in its `package.json` under `repro.localFiles`.
+- `node scripts/matrix.mjs [--e2e | --e2e-auto] [--write] [apps/<app>...]` installs, regenerates `payload-types.ts`, type-checks (`tsc --noEmit`), runs the tests and prints the result per version. It switches to each app's Node through nvm and runs pnpm through corepack by itself. `--write` puts the table in README.md.
 
 ## Test convention (the matrix depends on it)
 
 - `describe('sanity')` tests must pass in every version. Never put the bug there, never delete them.
 - Every other test asserts the **correct** behaviour, so it **fails where the bug is present**. This is how Payload writes regression tests, so a maintainer can reuse the test for the fix.
-- Matrix results: 🐛 reproduced (a bug test failed), ✅ not reproduced (bug tests passed), ⚠️ setup error (sanity failed or the suite crashed: this proves nothing about the bug). Like Payload's CI, `matrix.mjs` exits 1 and the CI job is red for 🐛 and ⚠️; read the table, not the job colour, to tell them apart.
+- Matrix results: 🐛 reproduced (a bug test failed), ✅ not reproduced (bug tests passed), ⚠️ setup error (type errors, sanity failed or the suite crashed: this proves nothing about the bug). Like Payload's CI, `matrix.mjs` exits 1 and the CI job is red for 🐛 and ⚠️; read the table, not the job colour, to tell them apart.
 
 ## Steps
 
@@ -63,12 +63,17 @@ Rules, from Payload's reproduction guide and from experience:
 - Always pass `overrideAccess` explicitly in Local API calls. Payload 4 no longer defaults it to `true`.
 - One bug per branch. Name tests after the expected behaviour: `it('keeps the locale when duplicating a document')`.
 - Prefer an int test. Add an e2e test when the bug is only visible in the admin panel.
+- Type-correct code: the repro must pass `tsc --noEmit` in every version (see step 5). Use literal types where Payload expects them, e.g. `blockType: 'content' as const` in block data. No `@ts-ignore`, `@ts-expect-error` or `as any` to silence an error, except for an option that only exists in some versions (then use a version-specific file, step 6).
 
 ### 5. Prove it fails for the right reason
 
 ```bash
-node scripts/run.mjs apps/<ref> pnpm test:int   # and/or: ... pnpm generate:importmap, then ... pnpm test:e2e
+node scripts/run.mjs apps/<ref> pnpm generate:types   # payload-types.ts must match repro.config.ts
+node scripts/run.mjs apps/<ref> pnpm exec tsc --noEmit  # must print nothing
+node scripts/run.mjs apps/<ref> pnpm test:int           # and/or: ... pnpm generate:importmap, then ... pnpm test:e2e
 ```
+
+Fix every TypeScript error before going on, in `repro/` and anywhere else `tsc` reports one. Payload ignores unknown config keys at runtime, so an option that no longer exists in a version (e.g. a removed `experimental` flag) only shows up as a type error: a test can pass while testing the wrong setup.
 
 The bug test must fail, and its failure message must show the symptom the user described (not a typo, a missing field or a type error). Sanity tests must pass. If you cannot make it fail, iterate. If it still does not reproduce, stop and tell the user what you tried. Never weaken the assertion to get a failure.
 
@@ -79,7 +84,12 @@ node scripts/sync.mjs apps/<ref>
 node scripts/matrix.mjs --write            # add --e2e if you wrote an e2e bug test
 ```
 
-For each ⚠️ setup error, read the failure. It is usually an API difference between versions (v3 vs v4). Fix it in that app's files with the smallest change and record it under "Version differences" in the README. Rerun the matrix for that app until no version has a setup error. If a version cannot run the reproduction at all (e.g. the feature does not exist there), say so in the README instead of hiding it.
+For each ⚠️ setup error, read the failure (the "Types" column and the details list show type errors). It is usually an API difference between versions (v3 vs v4). Fix it in that app's files with the smallest change and record it under "Version differences" in the README. When the fix is in a shared file (`repro.config.ts`, `collections/*`, a spec), add that file to the app's `package.json` under `"repro": { "localFiles": ["repro.config.ts"] }` so the next sync does not overwrite it, and make the same bug-related change in it by hand whenever you change the reference copy.
+
+Known Payload 3 → 4 differences:
+
+- `overrideAccess` no longer defaults to `true` in the Local API.
+- Per-locale draft status is automatic in 4: `experimental.localizeStatus` and `versions.drafts.localizeStatus` do not exist. Payload sets `localizeStatus` itself when localization is configured and the collection has a localized field. In 3.x both flags are needed. Rerun the matrix for that app until no version has a setup error. If a version cannot run the reproduction at all (e.g. the feature does not exist there), say so in the README instead of hiding it.
 
 ### 7. README
 
