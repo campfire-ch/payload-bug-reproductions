@@ -9,9 +9,10 @@ This repo keeps `main` clean: it only holds the tooling. Every bug gets its own 
 
 Tools (run from the repo root):
 
-- `node scripts/scaffold.mjs [--db sqlite|mongodb] [--from apps/<app>] <spec...>` creates the apps. Specs: exact (`3.94.2`), dist-tag (`latest`, `beta`, `canary`), or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`).
+- `node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major>] [--from apps/<app>] <spec...>` creates the apps. Each app pins its Node (`.nvmrc`) and pnpm (`packageManager`). Specs: exact (`3.94.2`), dist-tag (`latest`, `beta`, `canary`), or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`).
+- `node scripts/run.mjs apps/<app> <command...>` runs a command in an app with that app's Node and pnpm. Use it for every command inside an app instead of `cd apps/<app> && pnpm ...`.
 - `node scripts/sync.mjs apps/<from>` copies the shared repro files to every other app. `config.ts` and `payload-types.ts` stay per version.
-- `node scripts/matrix.mjs [--e2e | --e2e-auto] [--write] [apps/<app>...]` installs, runs the tests and prints the result per version. `--write` puts the table in README.md.
+- `node scripts/matrix.mjs [--e2e | --e2e-auto] [--write] [apps/<app>...]` installs, runs the tests and prints the result per version. It switches to each app's Node through nvm and runs pnpm through corepack by itself. `--write` puts the table in README.md.
 
 ## Test convention (the matrix depends on it)
 
@@ -23,7 +24,7 @@ Tools (run from the repo root):
 
 ### 1. Understand the request
 
-Get from the user's message: what the bug is (expected vs actual), the versions, and anything that decides the setup: database (default sqlite; use `--db mongodb` when the bug involves MongoDB or the user says so; Postgres is not supported yet, say so), admin UI vs API (decides e2e vs int test), and an issue number if there is one.
+Get from the user's message: what the bug is (expected vs actual), the versions, and anything that decides the setup: database (default mongodb, like Payload's test suite; use `--db sqlite` only when the bug is about SQLite or the user asks; Postgres is not supported yet, say so), admin UI vs API (decides e2e vs int test), and an issue number if there is one.
 
 If no versions are named, use `v3-latest v4-beta v4-canary` and say so. If the bug is unclear enough that you cannot write a test, ask one question before scaffolding.
 
@@ -47,7 +48,7 @@ Tell the user what each spec resolved to (e.g. `v4-canary -> 4.0.0-canary.202612
 
 ### 4. Write the reproduction in ONE app first
 
-Pick the reference app: the version the user says is broken, otherwise the oldest one. `cd apps/<ref> && pnpm install`.
+Pick the reference app: the version the user says is broken, otherwise the oldest one. `node scripts/run.mjs apps/<ref> pnpm install`.
 
 Edit only `repro/`:
 
@@ -66,7 +67,7 @@ Rules, from Payload's reproduction guide and from experience:
 ### 5. Prove it fails for the right reason
 
 ```bash
-cd apps/<ref> && pnpm test:int        # and/or: pnpm generate:importmap && pnpm test:e2e
+node scripts/run.mjs apps/<ref> pnpm test:int   # and/or: ... pnpm generate:importmap, then ... pnpm test:e2e
 ```
 
 The bug test must fail, and its failure message must show the symptom the user described (not a typo, a missing field or a type error). Sanity tests must pass. If you cannot make it fail, iterate. If it still does not reproduce, stop and tell the user what you tried. Never weaken the assertion to get a failure.
@@ -108,7 +109,7 @@ Give the user:
 
 1. The branch URL: `https://github.com/<owner>/<repo>/tree/<branch>` (from `git remote get-url origin`).
 2. The result in one line, e.g. "Broken in 3.94.2 and 3.96.0, fixed in 4.0.0-beta.14 and canary".
-3. A short draft for the GitHub issue: description, expected/actual, the results table, the branch link and "`cd apps/<MAIN_APP> && pnpm i && pnpm test:int`".
+3. A short draft for the GitHub issue: description, expected/actual, the results table, the branch link and "`cd apps/<MAIN_APP> && nvm use && corepack enable && pnpm i && pnpm test:int`".
 
 ## Adding a version later
 

@@ -11,3 +11,5 @@ next-env.d.ts
 .DS_Store
 # written by `next dev`
 apps/*/AGENTS.md
+# per-Node corepack shims (scripts/lib/toolchain.mjs)
+.toolchain/

@@ -17,17 +17,18 @@
 
 ## Run it
 
-Each folder in `apps/` is Payload's own `templates/blank` pinned to one exact version, with the reproduction in `repro/` (the same layout as `test/_community` in the Payload repo). Node 24 and pnpm 10.
+Each folder in `apps/` is Payload's own `templates/blank` pinned to one exact version, with the reproduction in `repro/` (the same layout as `test/_community` in the Payload repo). Each app pins its Node version in `.nvmrc` and its pnpm version in `package.json` (`packageManager`).
 
 ```bash
 cd apps/{{MAIN_APP}}
+nvm use && corepack enable   # Node and pnpm versions of this app
 pnpm install
 pnpm dev        # http://localhost:3000/admin, logged in automatically, fresh database on every start
 pnpm test:int   # repro/int.spec.ts
 pnpm test:e2e   # repro/e2e.spec.ts
 ```
 
-Database: {{DB}}, no setup needed.
+Database: {{DB}}, no setup needed (MongoDB runs in memory).
 
 ### In the admin panel
 

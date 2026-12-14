@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Create one minimal Payload app per version under apps/.
 //
-//   node scripts/scaffold.mjs [--db sqlite|mongodb] [--force] [--from apps/<existing>] <spec...>
+//   node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major|version>] [--force] [--from apps/<existing>] <spec...>
 //
 // <spec> is an exact version (3.94.2), a dist-tag (latest, beta, canary) or <major>-<latest|beta|canary>
 // (v3-latest, v4-beta, v4-canary). Each app is Payload's own `templates/blank` at the matching git ref,
 // pinned to the exact published version, with a repro/ folder shaped like test/_community.
 // --from copies the shared repro files of an existing app into the new ones.
+// --db defaults to mongodb, like Payload's own test suite. --node overrides the Node version picked from
+// the template's engines (see scripts/lib/toolchain.mjs); pnpm is pinned through "packageManager".
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -14,6 +16,7 @@ import path from 'node:path'
 
 import { publishedAt, resolveSpec, templateRef } from './lib/versions.mjs'
 import { ROOT, SHARED_EXCLUDE, copyShared } from './lib/shared.mjs'
+import { pickNode, pickPnpm } from './lib/toolchain.mjs'
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {
@@ -29,12 +32,13 @@ const flag = (name) => {
   return true
 }
 
-const db = opt('--db', 'sqlite')
+const db = opt('--db', 'mongodb')
+const nodeOverride = opt('--node', null)
 const from = opt('--from', null)
 const force = flag('--force')
 const specs = args
 if (!specs.length || !['sqlite', 'mongodb'].includes(db)) {
-  console.error('usage: node scripts/scaffold.mjs [--db sqlite|mongodb] [--force] [--from apps/<app>] <spec...>')
+  console.error('usage: node scripts/scaffold.mjs [--db mongodb|sqlite] [--node <major|version>] [--force] [--from apps/<app>] <spec...>')
   process.exit(2)
 }
 
@@ -72,6 +76,11 @@ function patchConfig(src) {
       `db: sqliteAdapter({\n    client: { url: process.env.DATABASE_URL || 'file:./.db/dev.db' },\n  }),`,
       'db adapter',
     )
+  }
+  if (db === 'mongodb') {
+    // like test/generateDatabaseAdapter.ts in the Payload repo: build indexes before Payload is ready,
+    // otherwise the first writes can race the index builds ("Unable to acquire IX lock")
+    c = replaceOnce(c, /db: mongooseAdapter\(\{\n(\s*)/, `db: mongooseAdapter({\n$1ensureIndexes: true,\n$1`, 'mongodb ensureIndexes')
   }
   c = replaceOnce(c, /process\.env\.PAYLOAD_SECRET \|\| ''/, `process.env.PAYLOAD_SECRET || 'payload-repro-secret'`, 'secret')
   c = replaceOnce(
@@ -113,7 +122,7 @@ function patchPackageJson(pkg, meta) {
     delete pkg.dependencies['@payloadcms/db-mongodb']
     pkg.dependencies['@payloadcms/db-sqlite'] = meta.version
   } else {
-    pkg.devDependencies['mongodb-memory-server'] = '^10.1.4'
+    pkg.devDependencies['mongodb-memory-server'] = '^12.0.0'
     pkg.pnpm ??= {}
     pkg.pnpm.onlyBuiltDependencies = [...new Set([...(pkg.pnpm.onlyBuiltDependencies ?? []), 'mongodb-memory-server'])]
   }
@@ -121,6 +130,7 @@ function patchPackageJson(pkg, meta) {
   pkg.scripts.dev = `node repro-db.mjs dev -- ${pkg.scripts.dev}`
   pkg.scripts['test:int'] = `node repro-db.mjs int -- ${pkg.scripts['test:int']}`
   delete pkg.scripts.devsafe
+  pkg.packageManager = `pnpm@${meta.toolchain.pnpm}`
   pkg.repro = meta
   return pkg
 }
@@ -170,6 +180,8 @@ for (const spec of specs) {
   tsconfig.compilerOptions.paths['@payload-config'] = ['./repro/config.ts']
   fs.writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`)
 
+  const pkgPath = path.join(appDir, 'package.json')
+  const templatePkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
   const meta = {
     spec,
     version,
@@ -177,11 +189,12 @@ for (const spec of specs) {
     publishedAt: publishedAt(version),
     template: { ref, commit: template.commit, exactMatch: exact },
     db,
+    toolchain: { node: pickNode(templatePkg.engines?.node, nodeOverride), pnpm: pickPnpm(templatePkg.engines?.pnpm) },
     templateCollections,
   }
-  const pkgPath = path.join(appDir, 'package.json')
-  const pkg = patchPackageJson(JSON.parse(fs.readFileSync(pkgPath, 'utf8')), meta)
+  const pkg = patchPackageJson(templatePkg, meta)
   fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
+  fs.writeFileSync(path.join(appDir, '.nvmrc'), `${meta.toolchain.node}\n`)
 
   fs.appendFileSync(path.join(appDir, '.gitignore'), '\n# repro\n/.db/\n')
 
@@ -189,7 +202,7 @@ for (const spec of specs) {
 
   created.push(meta)
   console.log(
-    `+ ${spec} -> ${version} (${channel}) in ${rel}, template ${ref}${exact ? '' : ` @ ${template.commit.slice(0, 7)} (no tag for this version)`}`,
+    `+ ${spec} -> ${version} (${channel}) in ${rel}, template ${ref}${exact ? '' : ` @ ${template.commit.slice(0, 7)} (no tag for this version)`}, ${db}, Node ${meta.toolchain.node}, pnpm ${meta.toolchain.pnpm}`,
   )
 }
 

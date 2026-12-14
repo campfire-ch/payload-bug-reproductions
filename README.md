@@ -31,14 +31,15 @@ It creates the branch, scaffolds the apps, writes and checks the reproduction, r
 
 ## Usage by hand
 
-Requires Node 24 and pnpm 10.
+Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).
 
 ```bash
 git switch -c bug/my-bug
-node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # add --db mongodb for MongoDB
-cd apps/v3.94.2 && pnpm install && pnpm dev                      # write the repro in repro/, check it
+node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # MongoDB by default; --db sqlite for SQLite
+cd apps/v3.94.2 && nvm use && pnpm install && pnpm dev           # write the repro in repro/, check it
 cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions
 node scripts/matrix.mjs --write                                   # run everything, table into README.md
+node scripts/run.mjs apps/v4.0.0-beta.14 pnpm dev                 # any command in an app, with its Node and pnpm
 ```
 
 Version specs: an exact version (`3.94.2`), a dist-tag (`latest`, `beta`, `canary`) or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`). They are resolved against npm when scaffolding, and the exact version becomes the folder name, so the branch keeps meaning the same thing after new releases.
@@ -59,10 +60,20 @@ On every push to a branch other than `main`, `.github/workflows/matrix.yml` runs
 
 ## Databases
 
-- `sqlite` (default): a file in `apps/<app>/.db/`, wiped on every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` wipes its database.
-- `mongodb`: `mongodb-memory-server`, started per command. Set `DATABASE_URL` to use your own server instead.
+- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. Set `DATABASE_URL` to use your own server instead.
+- `sqlite` (`--db sqlite`): a file in `apps/<app>/.db/`, wiped on every start.
+- Postgres is not supported yet.
+
+## Node and pnpm
+
+When scaffolding, each app gets the toolchain its Payload version asks for in its template's `engines`:
+
+- `apps/<app>/.nvmrc`: an exact Node version. By default the newest Node 24 release, the oldest major Payload 4 supports, so every version runs on the same Node and Node isn't a difference between them. `--node 22` (or an exact version) overrides it.
+- `"packageManager": "pnpm@<version>"` in the app's `package.json`, used by corepack.
+
+`scripts/matrix.mjs` switches automatically: it takes the app's Node from nvm (installing it if needed) and runs `pnpm` through that Node's corepack. By hand, run `nvm use` in the app folder; with `corepack enable` once, `pnpm` then follows `packageManager`. CI reads the same two files.
 
 ## Notes
 
 - Date-stamped canaries (`4.0.0-canary.YYYYMMDD`) have no git tag, so their template comes from `main` at scaffold time. The commit is recorded in the app's `package.json` under `repro.template`.
-- Payload 4 requires Node 24, and its Local API no longer defaults `overrideAccess` to `true`: pass it explicitly.
+- Payload 4 requires Node 24.22.3+ (3.x also runs on 22), and its Local API no longer defaults `overrideAccess` to `true`: pass it explicitly.

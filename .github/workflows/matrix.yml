@@ -39,14 +39,11 @@ jobs:
     name: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
+      # Node from the app's .nvmrc, pnpm from its "packageManager" (through corepack)
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/${{ matrix.app }}/pnpm-lock.yaml
+          node-version-file: apps/${{ matrix.app }}/.nvmrc
+      - run: npm install -g corepack@latest && corepack enable pnpm
       - name: Run reproduction
         run: |
           case "${{ inputs.e2e || 'auto' }}" in

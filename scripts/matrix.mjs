@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { ROOT, compareVersions, listApps } from './lib/shared.mjs'
+import { appEnv } from './lib/toolchain.mjs'
 
 const args = process.argv.slice(2)
 const take = (name) => {
@@ -40,9 +41,10 @@ const jsonOut = takeValue('--json')
 
 const ICON = { reproduced: '🐛 reproduced', 'not-reproduced': '✅ not reproduced', 'setup-error': '⚠️ setup error', 'no-test': '— no bug test', skipped: '— not run' }
 
+let appBaseEnv = process.env
 function run(cmd, cmdArgs, cwd, env = {}) {
   console.log(`\n$ (${path.relative(ROOT, cwd)}) ${cmd} ${cmdArgs.join(' ')}`)
-  const res = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' })
+  const res = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: { ...appBaseEnv, ...env }, shell: process.platform === 'win32' })
   return res.status ?? 1
 }
 
@@ -110,6 +112,16 @@ function runApp(app) {
   fs.mkdirSync(out, { recursive: true })
   const result = { app: app.name, ...pick(app.meta), int: null, e2e: { status: 'skipped', detail: '' } }
 
+  try {
+    const tc = appEnv(app.dir)
+    appBaseEnv = tc.env
+    result.toolchain = { node: tc.node, pnpm: tc.pnpm }
+    console.log(`\n== ${app.name}: Node ${tc.node}, pnpm ${tc.pnpm}`)
+  } catch (err) {
+    result.int = { status: 'setup-error', detail: `toolchain: ${firstLine(err.message)}` }
+    return result
+  }
+
   if (!noInstall) {
     const lock = fs.existsSync(path.join(app.dir, 'pnpm-lock.yaml'))
     if (run('pnpm', ['install', lock && process.env.CI ? '--frozen-lockfile' : '--no-frozen-lockfile'], app.dir) !== 0) {
@@ -160,8 +172,9 @@ function markdown(results) {
     ])
     .filter(Boolean)
   const db = [...new Set(results.map((r) => r.db).filter(Boolean))].join(', ')
+  const nodes = [...new Set(results.map((r) => r.toolchain?.node).filter(Boolean))].join(', ')
   return [
-    `_Run on ${date}${db ? `, database: ${db}` : ''}. Tests assert the correct behaviour, so a failing test means the bug is present._`,
+    `_Run on ${date}${db ? `, database: ${db}` : ''}${nodes ? `, Node ${nodes}` : ''}. Tests assert the correct behaviour, so a failing test means the bug is present._`,
     '',
     head,
     ...rows,
