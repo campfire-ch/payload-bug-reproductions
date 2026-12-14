@@ -7,7 +7,7 @@ description: Write a ready-to-paste GitHub issue for the Payload team from a rep
 
 Payload has no report format in its reproduction guide, but its GitHub issue form is one: `.github/ISSUE_TEMPLATE/1.bug_report_v3.yml` ("Functionality Bug (v3)"). Its fields are, in order: **Describe the Bug**, **Link to the code that reproduces this issue** (required, must not 404), **Reproduction Steps**, **Which area(s) are affected?**, **Environment Info** (output of `pnpm payload info`, exact versions, never "latest"). Payload uses the steps to write an integration test, so they must be followable as written.
 
-`template/BUG_REPORT.md` follows that form section by section, so the user can paste each section into the matching field. Every report from this skill has the same structure; only the content changes.
+`.claude/skills/payload-bug-report/report-template.md` follows that form section by section, so the user can paste each section into the matching field. Every report from this skill has the same structure; only the content changes.
 
 ## Steps
 
@@ -65,9 +65,21 @@ Every report has evidence: real output from this machine or CI, copied exactly, 
      const payload = await getPayload({ config: await config })
      const out: Record<string, unknown> = {}
      // ...same steps as the bug test...
-     out.before = await payload.findByID({ collection: 'posts', id, locale: 'all', draft: true, overrideAccess: true })
+     out.before = await payload.findByID({
+       collection: 'posts',
+       id,
+       locale: 'all',
+       draft: true,
+       overrideAccess: true,
+     })
      // ...the action that shows the bug...
-     out.after = await payload.findByID({ collection: 'posts', id, locale: 'all', draft: true, overrideAccess: true })
+     out.after = await payload.findByID({
+       collection: 'posts',
+       id,
+       locale: 'all',
+       draft: true,
+       overrideAccess: true,
+     })
      fs.writeFileSync('.matrix/evidence.json', JSON.stringify(out, null, 2))
    })
    ```
@@ -78,6 +90,7 @@ Every report has evidence: real output from this machine or CI, copied exactly, 
    ```
 
    Vitest hides `console.log` here, so write to a file. Trim the JSON to the fields that matter (drop `createdAt`, `updatedAt`, unrelated fields), keep the values exact, and say what was trimmed. Include the request or Local API call that caused the change.
+
 2. **Failing test output**: the assertion message from the matrix (`apps/<app>/.matrix/int.json` or the README's "Failures"), in a `text` block, with the test name.
 3. **Error output**: the exact error message or stack trace, when the bug is a crash or a wrong error.
 4. **CI run link** (step 2), as independent confirmation.
@@ -89,7 +102,7 @@ Remove anything private: no emails or names other than the dev user (`dev@payloa
 
 ### 4. Write the report
 
-Copy `template/BUG_REPORT.md` to `BUG_REPORT.md` at the branch root and fill every `{{...}}`. When done, there must be no `{{` left.
+Copy `.claude/skills/payload-bug-report/report-template.md` to `BUG_REPORT.md` at the branch root and fill every `{{...}}`. When done, there must be no `{{` left.
 
 - `TITLE`: what goes wrong, in one line, with the feature name. Not "Bug in localization". E.g. `` `publishAllLocales` publishes locales without validating their fields ``. Prefix `[v4]` when the bug only affects 4.x.
 - `SUMMARY`: two to four sentences: the setup in words, the action, what goes wrong and why it matters to users. Factual, no speculation about the cause unless you read the source and say so.
@@ -101,7 +114,14 @@ Copy `template/BUG_REPORT.md` to `BUG_REPORT.md` at the branch root and fill eve
   - Mention version differences from the README in one line each, if they matter to the bug.
 - `SETUP`: the config that matters, in a `ts` block: the collection(s) and the relevant `localization` / `experimental` / plugin settings from `repro/repro.config.ts`. Not the whole file, nothing the bug doesn't need. If versions need different config, show the main app's and say what differs.
 - `RELATED`: links to related issues, discussions or other branches of this repo, with one line each on how they relate. Remove the placeholder if there are none.
-- `REPRO_LINK`: `https://github.com/<owner>/<repo>/tree/<branch>`, then on the next line `Start with [\`apps/<MAIN_APP>\`](https://github.com/<owner>/<repo>/tree/<branch>/apps/<MAIN_APP>): Payload's blank template at that exact version, with the reproduction in \`repro/\` (same layout as \`test/_community\`).`
+- `REPRO_LINK`: the branch URL, then a line pointing at the main app:
+
+  ```md
+  https://github.com/<owner>/<repo>/tree/<branch>
+
+  Start with [`apps/<MAIN_APP>`](https://github.com/<owner>/<repo>/tree/<branch>/apps/<MAIN_APP>): Payload's blank template at that exact version, with the reproduction in `repro/` (same layout as `test/_community`).
+  ```
+
 - `STEPS`: numbered steps a person can follow in the admin panel (from the README's manual steps), starting with `pnpm dev` and the URL. Login is automatic (`dev@payloadcms.com` / `test`). For API-only bugs: the Local API or REST calls in order, in a `ts` block. Each step one action; the last step says what you see.
 - `CLONE_URL` / `REPO_NAME` / `BRANCH` / `MAIN_APP`: from step 1.
 - `RUN_ALL`: one version: remove it. Several versions: `To run every version: \`node scripts/matrix.mjs\` from the repository root (needs nvm; installs each app with its own Node and pnpm).`
@@ -119,6 +139,7 @@ Copy `template/BUG_REPORT.md` to `BUG_REPORT.md` at the branch root and fill eve
 ### 6. Hand it over
 
 ```bash
+npx --yes prettier@3.7.4 --write .            # format first: same Prettier as the editor, .prettierrc.json
 git add BUG_REPORT.md README.md && git commit -m "Bug report"
 ```
 

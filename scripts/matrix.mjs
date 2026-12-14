@@ -42,7 +42,15 @@ const write = take('--write')
 const report = take('--report')
 const jsonOut = takeValue('--json')
 
-const ICON = { ok: '✅ ok', 'type-error': '⚠️ type errors', reproduced: '🐛 reproduced', 'not-reproduced': '✅ not reproduced', 'setup-error': '⚠️ setup error', 'no-test': '— no bug test', skipped: '— not run' }
+const ICON = {
+  ok: '✅ ok',
+  'type-error': '⚠️ type errors',
+  reproduced: '🐛 reproduced',
+  'not-reproduced': '✅ not reproduced',
+  'setup-error': '⚠️ setup error',
+  'no-test': '— no bug test',
+  skipped: '— not run',
+}
 
 let appBaseEnv = process.env
 function run(cmd, cmdArgs, cwd, env = {}, { capture = false } = {}) {
@@ -55,16 +63,22 @@ function run(cmd, cmdArgs, cwd, env = {}, { capture = false } = {}) {
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
   })
   if (capture) process.stdout.write(`${res.stdout ?? ''}${res.stderr ?? ''}`)
-  return capture ? { output: `${res.stdout ?? ''}${res.stderr ?? ''}`, status: res.status ?? 1 } : (res.status ?? 1)
+  return capture
+    ? { output: `${res.stdout ?? ''}${res.stderr ?? ''}`, status: res.status ?? 1 }
+    : (res.status ?? 1)
 }
 
 // payload-types.ts must match the repro's config, or tsc reports errors that are not real.
 function typecheck(dir) {
-  if (run('pnpm', ['generate:types'], dir) !== 0) return { status: 'type-error', detail: 'payload generate:types failed' }
+  if (run('pnpm', ['generate:types'], dir) !== 0)
+    return { status: 'type-error', detail: 'payload generate:types failed' }
   const { output, status } = run('pnpm', ['exec', 'tsc', '--noEmit'], dir, {}, { capture: true })
   if (status === 0) return { status: 'ok', detail: '' }
   const errors = output.split('\n').filter((l) => /error TS\d+/.test(l))
-  return { status: 'type-error', detail: `${errors.length} error(s), first: ${firstLine(errors[0]) || firstLine(output)}` }
+  return {
+    status: 'type-error',
+    detail: `${errors.length} error(s), first: ${firstLine(errors[0]) || firstLine(output)}`,
+  }
 }
 
 function classify(tests, crashed, crashMessage) {
@@ -76,38 +90,58 @@ function classify(tests, crashed, crashMessage) {
       ? crashMessage || 'test run crashed'
       : !sanity.length
         ? 'no sanity test ran'
-        : failed(sanity).map((t) => `${t.path.join(' › ')}: ${t.error}`).join('; ')
+        : failed(sanity)
+            .map((t) => `${t.path.join(' › ')}: ${t.error}`)
+            .join('; ')
     return { status: 'setup-error', detail: why }
   }
   if (!bug.length) return { status: 'no-test', detail: '' }
   const bugFailed = failed(bug)
   if (bugFailed.length) {
-    return { status: 'reproduced', detail: bugFailed.map((t) => `${t.path.at(-1)}: ${t.error}`).join('; ') }
+    return {
+      status: 'reproduced',
+      detail: bugFailed.map((t) => `${t.path.at(-1)}: ${t.error}`).join('; '),
+    }
   }
   return { status: 'not-reproduced', detail: `${bug.length} bug test(s) passed` }
 }
 
-const firstLine = (s = '') => String(s).replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => l.trim())?.trim().slice(0, 200) ?? ''
+const firstLine = (s = '') =>
+  String(s)
+    .replace(/\x1b\[[0-9;]*m/g, '')
+    .split('\n')
+    .find((l) => l.trim())
+    ?.trim()
+    .slice(0, 200) ?? ''
 
 function readVitest(file) {
-  if (!fs.existsSync(file)) return classify([], true, 'vitest wrote no results (crashed before running?)')
+  if (!fs.existsSync(file))
+    return classify([], true, 'vitest wrote no results (crashed before running?)')
   const json = JSON.parse(fs.readFileSync(file, 'utf8'))
   const tests = []
   let crash = null
   for (const suite of json.testResults ?? []) {
-    if (suite.status === 'failed' && !(suite.assertionResults ?? []).some((a) => a.status === 'failed')) {
+    if (
+      suite.status === 'failed' &&
+      !(suite.assertionResults ?? []).some((a) => a.status === 'failed')
+    ) {
       crash = firstLine(suite.message) || 'test file failed to load'
     }
     for (const a of suite.assertionResults ?? []) {
       const status = a.status === 'passed' ? 'passed' : a.status === 'failed' ? 'failed' : 'skipped'
-      tests.push({ path: [...a.ancestorTitles, a.title], status, error: firstLine(a.failureMessages?.[0]) })
+      tests.push({
+        path: [...a.ancestorTitles, a.title],
+        status,
+        error: firstLine(a.failureMessages?.[0]),
+      })
     }
   }
   return classify(tests, !!crash, crash)
 }
 
 function readPlaywright(file) {
-  if (!fs.existsSync(file)) return classify([], true, 'playwright wrote no results (dev server did not start?)')
+  if (!fs.existsSync(file))
+    return classify([], true, 'playwright wrote no results (dev server did not start?)')
   const json = JSON.parse(fs.readFileSync(file, 'utf8'))
   const tests = []
   const walk = (suite, titles) => {
@@ -116,7 +150,11 @@ function readPlaywright(file) {
       const all = spec.tests ?? []
       const skipped = all.length && all.every((t) => t.status === 'skipped')
       const result = all.flatMap((t) => t.results ?? []).find((r) => r.error)
-      tests.push({ path: [...here, spec.title], status: skipped ? 'skipped' : spec.ok ? 'passed' : 'failed', error: firstLine(result?.error?.message) })
+      tests.push({
+        path: [...here, spec.title],
+        status: skipped ? 'skipped' : spec.ok ? 'passed' : 'failed',
+        error: firstLine(result?.error?.message),
+      })
     }
     for (const child of suite.suites ?? []) walk(child, here)
   }
@@ -129,7 +167,13 @@ function runApp(app) {
   const out = path.join(app.dir, '.matrix')
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  const result = { app: app.name, ...pick(app.meta), types: null, int: null, e2e: { status: 'skipped', detail: '' } }
+  const result = {
+    app: app.name,
+    ...pick(app.meta),
+    types: null,
+    int: null,
+    e2e: { status: 'skipped', detail: '' },
+  }
 
   try {
     const tc = appEnv(app.dir)
@@ -143,7 +187,13 @@ function runApp(app) {
 
   if (!noInstall) {
     const lock = fs.existsSync(path.join(app.dir, 'pnpm-lock.yaml'))
-    if (run('pnpm', ['install', lock && process.env.CI ? '--frozen-lockfile' : '--no-frozen-lockfile'], app.dir) !== 0) {
+    if (
+      run(
+        'pnpm',
+        ['install', lock && process.env.CI ? '--frozen-lockfile' : '--no-frozen-lockfile'],
+        app.dir,
+      ) !== 0
+    ) {
       result.int = { status: 'setup-error', detail: 'pnpm install failed' }
       return result
     }
@@ -151,22 +201,44 @@ function runApp(app) {
 
   result.types = typecheck(app.dir)
 
-  run('pnpm', ['test:int', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'int.json')}`], app.dir)
+  run(
+    'pnpm',
+    [
+      'test:int',
+      '--reporter=default',
+      '--reporter=json',
+      `--outputFile.json=${path.join(out, 'int.json')}`,
+    ],
+    app.dir,
+  )
   result.int = readVitest(path.join(out, 'int.json'))
 
   const starterE2E = fs.readFileSync(path.join(ROOT, 'template/repro/e2e.spec.ts'), 'utf8')
   const customE2E = fs.readFileSync(path.join(app.dir, 'repro/e2e.spec.ts'), 'utf8') !== starterE2E
   if (e2e || (e2eAuto && customE2E)) {
     run('pnpm', ['generate:importmap'], app.dir)
-    run('pnpm', ['exec', 'playwright', 'install', ...(process.env.CI ? ['--with-deps'] : []), 'chromium'], app.dir)
-    run('pnpm', ['test:e2e', '--reporter=list,json'], app.dir, { PLAYWRIGHT_JSON_OUTPUT_NAME: path.join(out, 'e2e.json') })
+    run(
+      'pnpm',
+      ['exec', 'playwright', 'install', ...(process.env.CI ? ['--with-deps'] : []), 'chromium'],
+      app.dir,
+    )
+    run('pnpm', ['test:e2e', '--reporter=list,json'], app.dir, {
+      PLAYWRIGHT_JSON_OUTPUT_NAME: path.join(out, 'e2e.json'),
+    })
     result.e2e = readPlaywright(path.join(out, 'e2e.json'))
   }
   return result
 }
 
 function pick(meta) {
-  return { spec: meta.spec, version: meta.version, channel: meta.channel, publishedAt: meta.publishedAt, db: meta.db, template: meta.template }
+  return {
+    spec: meta.spec,
+    version: meta.version,
+    channel: meta.channel,
+    publishedAt: meta.publishedAt,
+    db: meta.db,
+    template: meta.template,
+  }
 }
 
 function overall(r) {
@@ -184,15 +256,25 @@ function markdown(results) {
     ? '| Asked for | Version | Result | Types | Integration | E2E |\n|---|---|---|---|---|---|'
     : '| Asked for | Version | Result | Types | Integration |\n|---|---|---|---|---|'
   const rows = results.map((r) => {
-    const cells = [`\`${r.spec ?? ''}\``, `[\`${r.version}\`](apps/${r.app})`, `**${ICON[overall(r)]}**`, ICON[r.types?.status] ?? '—', ICON[r.int?.status] ?? '']
+    const cells = [
+      `\`${r.spec ?? ''}\``,
+      `[\`${r.version}\`](apps/${r.app})`,
+      `**${ICON[overall(r)]}**`,
+      ICON[r.types?.status] ?? '—',
+      ICON[r.int?.status] ?? '',
+    ]
     if (showE2E) cells.push(ICON[r.e2e?.status] ?? '')
     return `| ${cells.join(' | ')} |`
   })
   const details = results
     .flatMap((r) => [
       r.types?.status === 'type-error' ? `- \`${r.version}\` types: ${r.types.detail}` : null,
-      r.int?.detail && r.int.status !== 'not-reproduced' ? `- \`${r.version}\` integration: ${r.int.detail}` : null,
-      r.e2e?.detail && r.e2e.status !== 'not-reproduced' ? `- \`${r.version}\` e2e: ${r.e2e.detail}` : null,
+      r.int?.detail && r.int.status !== 'not-reproduced'
+        ? `- \`${r.version}\` integration: ${r.int.detail}`
+        : null,
+      r.e2e?.detail && r.e2e.status !== 'not-reproduced'
+        ? `- \`${r.version}\` e2e: ${r.e2e.detail}`
+        : null,
     ])
     .filter(Boolean)
   const db = [...new Set(results.map((r) => r.db).filter(Boolean))].join(', ')
@@ -202,7 +284,9 @@ function markdown(results) {
     '',
     head,
     ...rows,
-    ...(details.length ? ['', '<details><summary>Failures</summary>', '', ...details, '', '</details>'] : []),
+    ...(details.length
+      ? ['', '<details><summary>Failures</summary>', '', ...details, '', '</details>']
+      : []),
   ].join('\n')
 }
 
@@ -211,7 +295,10 @@ function writeReadme(md) {
   const text = fs.readFileSync(file, 'utf8')
   const re = /<!-- matrix:start -->[\s\S]*?<!-- matrix:end -->/
   const block = `<!-- matrix:start -->\n${md}\n<!-- matrix:end -->`
-  fs.writeFileSync(file, re.test(text) ? text.replace(re, block) : `${text.trimEnd()}\n\n## Results\n\n${block}\n`)
+  fs.writeFileSync(
+    file,
+    re.test(text) ? text.replace(re, block) : `${text.trimEnd()}\n\n## Results\n\n${block}\n`,
+  )
   console.log('README.md updated')
 }
 
@@ -232,7 +319,11 @@ if (report) {
 
 const md = markdown(results)
 console.log(`\n${md}\n`)
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results.length === 1 ? results[0] : results, null, 2))
-if (process.env.GITHUB_STEP_SUMMARY && report) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Bug reproduction matrix\n\n${md}\n`)
+if (jsonOut)
+  fs.writeFileSync(jsonOut, JSON.stringify(results.length === 1 ? results[0] : results, null, 2))
+if (process.env.GITHUB_STEP_SUMMARY && report)
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Bug reproduction matrix\n\n${md}\n`)
 if (write) writeReadme(md)
-process.exit(!report && results.some((r) => ['reproduced', 'setup-error'].includes(overall(r))) ? 1 : 0)
+process.exit(
+  !report && results.some((r) => ['reproduced', 'setup-error'].includes(overall(r))) ? 1 : 0,
+)

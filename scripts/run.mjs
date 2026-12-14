@@ -17,5 +17,10 @@ if (!app || !cmd) {
 const dir = path.resolve(ROOT, app)
 const { env, node, pnpm } = appEnv(dir)
 console.error(`(${path.relative(ROOT, dir)}: Node ${node}, pnpm ${pnpm})`)
-const res = spawnSync(cmd, rest, { cwd: dir, env, stdio: 'inherit', shell: process.platform === 'win32' })
+const res = spawnSync(cmd, rest, {
+  cwd: dir,
+  env,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+})
 process.exit(res.status ?? 1)

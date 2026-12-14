@@ -92,7 +92,12 @@ function remoteTags() {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     })
-    tagCache = new Set(out.split('\n').map((l) => l.split('refs/tags/')[1]).filter(Boolean))
+    tagCache = new Set(
+      out
+        .split('\n')
+        .map((l) => l.split('refs/tags/')[1])
+        .filter(Boolean),
+    )
   }
   return tagCache
 }
