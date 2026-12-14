@@ -44,6 +44,8 @@ Same style as Payload (the options of its `oxfmt.config.ts`), in `.prettierrc.js
 npx --yes prettier@3.7.4 --write .
 ```
 
+This repository is public: reproductions use made-up content, and nothing from private projects, support portals or internal systems is committed.
+
 ## Usage by hand
 
 Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).

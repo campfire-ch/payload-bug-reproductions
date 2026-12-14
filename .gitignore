@@ -13,3 +13,6 @@ next-env.d.ts
 apps/*/AGENTS.md
 # per-Node corepack shims (scripts/lib/toolchain.mjs)
 .toolchain/
+# local Claude Code settings (permissions, paths): never in this public repo
+.claude/settings.local.json
+.claude/launch.json

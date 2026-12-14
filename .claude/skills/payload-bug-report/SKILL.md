@@ -100,7 +100,9 @@ Every report has evidence: real output from this machine or CI, copied exactly, 
 
 If no evidence can be captured, say so in the Evidence section and why. Do not leave it out silently.
 
-Remove anything private: no emails or names other than the dev user (`dev@payloadcms.com`), no tokens, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`). Paste `payload info` as it is: Payload asks for that exact output.
+**This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (support portal, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit. Paste `payload info` as it is: Payload asks for that exact output.
+
+Private references that the report needs only where it is posted (e.g. a link to an earlier support request) are added to the posted text only, never to `BUG_REPORT.md`.
 
 ### 4. Write the report
 
