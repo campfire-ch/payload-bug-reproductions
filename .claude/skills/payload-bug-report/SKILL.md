@@ -1,6 +1,6 @@
 ---
 name: payload-bug-report
-description: Write a ready-to-paste GitHub issue for the Payload team from a reproduction branch of this repo, in the structure of Payload's own "Functionality Bug" issue form, with the branch link, how to run it, the version results and real evidence (test output, documents from the database, CI run). Use when the user says "create a bug report", "write the issue", "draft the GitHub issue" or similar, usually after payload-repro has built the branch.
+description: Write a ready-to-paste GitHub issue for the Payload team from a reproduction branch of this repo, in the structure of Payload's own "Functionality Bug" issue form, short enough to read in a minute, with the branch link, how to run it, the version results and evidence as links (failing test, CI run, Payload source lines). Use when the user says "create a bug report", "write the issue", "draft the GitHub issue" or similar, usually after payload-repro has built the branch.
 ---
 
 # Write a Payload bug report
@@ -8,6 +8,8 @@ description: Write a ready-to-paste GitHub issue for the Payload team from a rep
 Payload has no report format in its reproduction guide, but its GitHub issue form is one: `.github/ISSUE_TEMPLATE/1.bug_report_v3.yml` ("Functionality Bug (v3)"). Its fields are, in order: **Describe the Bug**, **Link to the code that reproduces this issue** (required, must not 404), **Reproduction Steps**, **Which area(s) are affected?**, **Environment Info** (output of `pnpm payload info`, exact versions, never "latest"). Payload uses the steps to write an integration test, so they must be followable as written.
 
 `.claude/skills/payload-bug-report/report-template.md` follows that form section by section, so the user can paste each section into the matching field. Every report from this skill has the same structure; only the content changes.
+
+**A person reads it.** Keep it short: about 300 words before "Environment Info", one screen for "Describe the Bug". The reproduction branch holds the detail; the report points at it. Evidence is links (the failing test, the CI run, the Payload source lines) plus at most one short message inline. No stack traces with `node_modules` paths, no database dumps unless the stored data is the bug, no notes about version differences that do not change the bug.
 
 ## Steps
 
@@ -49,58 +51,25 @@ Use it only if `headSha` is the branch's current commit (`git rev-parse HEAD`). 
 
 ### 3. Collect evidence
 
-Collect it after the matrix run of step 2: `matrix.mjs` empties each app's `.matrix/` folder, so evidence written there earlier is lost.
+Collect it after the matrix run of step 2: `matrix.mjs` empties each app's `.matrix/` folder, so anything written there earlier is lost.
 
-Every report has evidence: real output from this machine or CI, copied exactly, never written by hand or "illustrative". Collect what applies, most convincing first:
+Every report has evidence: real output from this machine or CI, copied exactly, never written by hand or "illustrative". Most of it is links, so the report stays short and the reader can check each claim with one click:
 
-1. **Database state**: the document before and after the action that shows the bug, read with `locale: 'all'` for localization bugs (also `draft: true` / `false` for draft bugs). Capture it with a throwaway probe test that repeats the bug test's steps and writes the documents to a file, then delete it. Never commit it:
+1. **The failing test**, as a permalink with line range at the branch's current commit: `https://github.com/<owner>/<repo>/blob/<sha>/apps/<MAIN_APP>/repro/int.spec.ts#L<from>-L<to>` (the `it(...)` block of the bug test). The test name says the expected behaviour; the assertion shows the values.
+2. **The CI run** of that commit (step 2), red because the bug test fails.
+3. **The message**, inline: the assertion diff or error message from `apps/<app>/.matrix/int.json` (or `e2e.json`), at most 5 lines in a `text` block. Only the message: no stack trace, no `node_modules` paths.
+4. **The Payload source lines** that cause it, when you read the source: a link with line range into `payloadcms/payload`, so nobody has to find the file:
+   - a released version that reproduces: its tag, `https://github.com/payloadcms/payload/blob/v<version>/packages/<pkg>/src/<path>#L<from>-L<to>` (`gh api repos/payloadcms/payload/git/ref/tags/v<version>` must exist);
+   - a canary or beta without a tag: a commit SHA on `main` whose file is the same as the shipped one. Packages ship their `src/`, so compare `apps/<app>/node_modules/@payloadcms/<pkg>/src/<path>` with `gh api 'repos/payloadcms/payload/contents/packages/<pkg>/src/<path>?ref=<sha>' --jq .content | base64 -d`; link only if they are identical.
 
-   ```ts
-   // apps/<MAIN_APP>/repro/evidence.int.spec.ts   (temporary)
-   // @vitest-environment node
-   import config from '@payload-config'
-   import fs from 'fs'
-   import { getPayload } from 'payload'
-   import { it } from 'vitest'
+   Read the linked lines again before you write them down: the link must land on the code the sentence talks about.
 
-   it('evidence', async () => {
-     const payload = await getPayload({ config: await config })
-     const out: Record<string, unknown> = {}
-     // ...same steps as the bug test...
-     out.before = await payload.findByID({
-       collection: 'posts',
-       id,
-       locale: 'all',
-       draft: true,
-       overrideAccess: true,
-     })
-     // ...the action that shows the bug...
-     out.after = await payload.findByID({
-       collection: 'posts',
-       id,
-       locale: 'all',
-       draft: true,
-       overrideAccess: true,
-     })
-     fs.writeFileSync('.matrix/evidence.json', JSON.stringify(out, null, 2))
-   })
-   ```
+5. **The stored data**, only when the stored data itself is the bug (e.g. wrong values saved per locale) and the assertion message cannot show it. Capture it with a throwaway probe test that repeats the bug test's steps, reads the document with `locale: 'all'` (and `draft: true` / `false` for draft bugs) before and after, and writes it to `.matrix/evidence.json`; then delete the probe, never commit it. Vitest hides `console.log`, so write to a file. In the report: the fields that matter only, at most about 15 lines of JSON, values exact, and say what was trimmed.
+6. **Screenshots** for admin panel bugs: you cannot attach images. Write `<!-- screenshot: <what it should show> -->` where one belongs and tell the user to drag it in on GitHub.
 
-   ```bash
-   node scripts/run.mjs apps/<MAIN_APP> pnpm test:int repro/evidence.int.spec.ts
-   rm apps/<MAIN_APP>/repro/evidence.int.spec.ts      # .matrix/ is git-ignored
-   ```
+If no evidence can be captured, say so and why. Do not leave it out silently.
 
-   Vitest hides `console.log` here, so write to a file. Trim the JSON to the fields that matter (drop `createdAt`, `updatedAt`, unrelated fields), keep the values exact, and say what was trimmed. Include the request or Local API call that caused the change.
-
-2. **Failing test output**: the assertion message from the matrix (`apps/<app>/.matrix/int.json` or the README's "Failures"), in a `text` block, with the test name.
-3. **Error output**: the exact error message or stack trace, when the bug is a crash or a wrong error.
-4. **CI run link** (step 2), as independent confirmation.
-5. **Screenshots** for admin panel bugs: you cannot attach images. Write `<!-- screenshot: <what it should show> -->` where one belongs and tell the user to drag it in on GitHub.
-
-If no evidence can be captured, say so in the Evidence section and why. Do not leave it out silently.
-
-**This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (ticket systems, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up content (`EN A`, `Page française`). Check `git diff --cached` for this before every commit. Paste `payload info` as it is: Payload asks for that exact output.
+**This repository is public.** Nothing sensitive goes into a commit: no names or emails (only the dev user `dev@payloadcms.com`), no company, client or team names, no IDs or links from private systems (ticket systems, Linear, Slack, internal hosts), no tokens, secrets or connection strings, no local paths with user names (`/Users/<name>/...` → `apps/<app>/...`), no code or data copied from the user's own project. Reproductions use made-up, generic content (`EN text`, `FR text`; see "Generic names" in the payload-repro skill). If the branch still uses names from the user's domain (a collection, tab or field named after their project, like `insights` or an `SEO` tab), rename them on the branch first (payload-repro skill) and rerun the matrix: readers take every name as a hint. Check `git diff --cached` for this before every commit. Paste `payload info` as it is: Payload asks for that exact output.
 
 Private references that the report needs only where it is posted (e.g. a link to an earlier request in a private ticket system) are added to the posted text only, never to `BUG_REPORT.md`.
 
@@ -109,36 +78,39 @@ Private references that the report needs only where it is posted (e.g. a link to
 Copy `.claude/skills/payload-bug-report/report-template.md` to `BUG_REPORT.md` at the branch root and fill every `{{...}}`. When done, there must be no `{{` left.
 
 - `TITLE`: what goes wrong, in one line, with the feature name. Not "Bug in localization". E.g. `` `publishAllLocales` publishes locales without validating their fields ``. Prefix `[v4]` when the bug only affects 4.x.
-- `SUMMARY`: two to four sentences: the setup in words, the action, what goes wrong and why it matters to users. Factual, no speculation about the cause unless you read the source and say so.
-- `EXPECTED` / `ACTUAL`: one or two sentences each. `ACTUAL` names concrete values (`_status.fr` is `"published"`, `title.fr` is `""`).
-- `EVIDENCE`: step 3, each item with a one-line caption saying what it shows and how it was produced.
-- `VERSIONS`, depending on how many versions the branch has:
-  - **One version**: `Reproduced on \`payload@<version>\`. Not checked on other versions.`
-  - **Several versions**: a one-line verdict first (`Broken in 3.94.2 to 3.96.0, fixed in 4.0.0-beta.14 and 4.0.0-canary.20261213.` or `Broken in every version tested, including the latest v4 canary.`), then the results table from the README (Version / Result; drop the Types column when every row is ✅ ok). Link each version to its app folder on GitHub (`https://github.com/<owner>/<repo>/tree/<branch>/apps/<app>`).
-  - Mention version differences from the README in one line each, if they matter to the bug.
-- `SETUP`: the config that matters, in a `ts` block: the collection(s) and the relevant `localization` / `experimental` / plugin settings from `repro/repro.config.ts`. Not the whole file, nothing the bug doesn't need. If versions need different config, show the main app's and say what differs.
-- `RELATED`: links to related issues, discussions or other branches of this repo, with one line each on how they relate. Remove the placeholder if there are none.
+- `SUMMARY`: two or three sentences: the setup in words, the action, what goes wrong. Use the reproduction's generic names.
+- `EXPECTED` / `ACTUAL`: one sentence each. `ACTUAL` names concrete values (`_status.fr` is `"published"`, `title.fr` is `""`).
+- `MESSAGE`: the error or assertion message (evidence item 3) in a `text` block. Remove it when `ACTUAL` already quotes it in full.
+- `CAUSE`: `**Cause:**` and one or two sentences, only if you read the source, with the source links (evidence item 4). Remove it otherwise; never guess.
+- `VERSIONS`: one line, each version linked to its app folder (`https://github.com/<owner>/<repo>/tree/<branch>/apps/<app>`):
+  - one version: `Reproduced on [<version>](...). Not checked on other versions.`
+  - several, same result: `Broken in [3.94.2](...), [3.96.0](...) and [4.0.0-canary.20261215](...).`
+  - several, different results: `Broken in [3.94.2](...) and [3.96.0](...), fixed in [4.0.0-canary.20261213](...).` Add one sentence on the reason when you know it.
+- `EVIDENCE`: the failing test link and the CI run link on one line (`[failing test](...), [CI run](...)`), then the stored data (evidence item 5) if it applies.
+- `SETUP`: in a `ts` block, the config that matters: the collection and the relevant `localization` / `experimental` / plugin settings from `repro/repro.config.ts`. Only what the bug needs; leave out fields kept for the sanity tests. If versions need different config, show the main app's and add one line on what differs.
+- `RELATED`: `**Related:**` and one line per related issue, discussion or branch, saying how it differs. Remove it if there are none.
 - `REPRO_LINK`: the branch URL, then a line pointing at the main app:
 
   ```md
   https://github.com/<owner>/<repo>/tree/<branch>
 
-  Start with [`apps/<MAIN_APP>`](https://github.com/<owner>/<repo>/tree/<branch>/apps/<MAIN_APP>): Payload's blank template at that exact version, with the reproduction in `repro/` (same layout as `test/_community`).
+  Start with [`apps/<MAIN_APP>`](https://github.com/<owner>/<repo>/tree/<branch>/apps/<MAIN_APP>): Payload's blank template at that exact version, with the reproduction in `repro/`.
   ```
 
-- `STEPS`: numbered steps a person can follow in the admin panel (from the README's manual steps), starting with `pnpm dev` and the URL. Login is automatic (`dev@payloadcms.com` / `test`). For API-only bugs: the Local API or REST calls in order, in a `ts` block. Each step one action; the last step says what you see.
-- `CLONE_URL` / `REPO_NAME` / `BRANCH` / `MAIN_APP`: from step 1.
-- `RUN_ALL`: one version: remove it. Several versions: `To run every version: \`node scripts/matrix.mjs\` from the repository root (needs nvm; installs each app with its own Node and pnpm).`
+- `STEPS`: numbered steps a person can follow in the admin panel (from the README's manual steps), starting with `pnpm dev` and the URL; login is automatic. For API-only bugs: the Local API or REST calls in order, in a `ts` block. One action per step; the last step says what you see.
+- `CLONE_URL` / `REPO_NAME` / `BRANCH` / `MAIN_APP`: from step 1. `TEST_SCRIPT`: `test:int`, or `test:e2e` when the bug test is in `e2e.spec.ts`.
 - `AREAS`: labels from the form's list, one per line in backticks. Always the `db:` label of the branch's database (`db: mongodb` or `db: sqlite`). Then the area: `area: core` for Local API / REST / hooks / access / validation / versions / localization, `area: ui` for admin panel behaviour, `plugin: <name>` for a plugin, `area: graphql` for GraphQL. `Not sure` only if none fits.
 - `PAYLOAD_INFO`: output of `node scripts/run.mjs apps/<MAIN_APP> pnpm payload info`, from `Binaries:` to the end.
-- `ENV_NOTE`: one version: remove it. Several: `Also tested: <other versions>, each pinned in its own app folder with the same Node version.` Add the database (`MongoDB in memory via mongodb-memory-server` or `SQLite`).
+- `ENV_NOTE`: one version: remove it. Several: `Also tested: <other versions>, same Node version, MongoDB in memory.` (or `SQLite`).
 
 ### 5. Check it
 
 - Every link resolves (`gh api repos/<owner>/<repo>/branches/<branch>` for the branch). Every path in it exists on the branch.
 - Follow the "Or run the test" commands in a fresh clone if the branch is new or the setup changed: `git clone --branch <branch> <url> <scratchpad>/check && cd <scratchpad>/check/apps/<MAIN_APP> && nvm use && corepack enable && pnpm i && pnpm test:int`. The bug test must fail with the symptom in the report.
 - The rendered markdown is not broken: code fences closed, language tags set (`ts`, `json`, `text`, `bash`).
-- Every number and value in the text matches the evidence.
+- Every number and value in the text matches the evidence, and every source link lands on the lines the text talks about.
+- Length: about 300 words before "Environment Info" (`sed '/^## Environment Info/,$d' BUG_REPORT.md | wc -w`). If it is much longer, cut: the branch README and the linked test hold the detail.
+- No names from the user's project, in the report or on the branch.
 
 ### 6. Hand it over
 
