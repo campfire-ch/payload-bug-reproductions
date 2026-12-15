@@ -1,96 +1,73 @@
-# Payload bug reproductions
+# Malformed `where`, `data`, and `sort` query parameters return 500
 
-Reproduce one Payload bug in several Payload versions at once, on its own branch, so the Payload team can open one link and see where the bug is and isn't present.
+## The bug
 
-`main` only holds the tooling. Each bug lives on a `bug/*` branch with one app per version:
+Anonymous `GET` requests against a public collection and a public global. `parseParams` runs `JSON.parse` on string `where` and `data` query parameters, and globals `findOne` parses `?data=` on its own. `sanitizeSortParams` splits `sort` on commas and keeps empty segments. Both happen before access control.
 
-```
-apps/
-  v3.94.2/                 Payload's templates/blank at tag v3.94.2, pinned to payload 3.94.2
-  v3.96.0/
-  v4.0.0-beta.14/
-  v4.0.0-canary.20261213/
-    repro/                 same layout as test/_community in the Payload repo
-      repro.config.ts      the bug's config, shared by every version
-      int.spec.ts          Vitest: Local API + REST, like test/_community/int.spec.ts
-      e2e.spec.ts          Playwright: admin panel, like test/_community/e2e.spec.ts
-      config.ts            this version's blank-template config + DB adapter, auto-login, seed
-                           (moved from src/payload.config.ts; @payload-config points here, the homepage included)
-      collections/  seed.ts  credentials.ts  helpers/restClient.ts
-README.md                  the bug, how to run it, results table
-```
+**Expected:** Invalid `where` or `data` JSON, and a `where` that is valid JSON but not an object (a number, string, `null`, array, or boolean), answers with a public 400 on collection find and on globals findOne. Empty sort fields (`?sort=`, `?sort=-`, `?sort=,`, `title,,`, `title,,-`, `,title`) are dropped. When nothing remains, the default sort applies and the list returns 200. Real fields in the list are kept.
 
-Why not the official [reproduction guide](https://github.com/payloadcms/payload/blob/main/.github/reproduction-guide.md) directly: it runs the bug against the monorepo source at a single commit. This repo runs it against the **published packages** of several versions side by side, keeping the guide's file layout, test style and dev credentials (`dev@payloadcms.com` / `test`, logged in automatically) so the files can be moved into `test/_community` when needed.
+**Actual:** Invalid JSON throws `SyntaxError` from `JSON.parse` (`Unterminated string in JSON`, `Unexpected token 'o', "not json" is not valid JSON`). The REST handler answers **500** with `{"errors":[{"message":"Something went wrong."}]}`. A `where` that parses but is not an object is ignored: the list answers **200** and returns every document. Empty sort fields become `[""]`, and Mongoose throws `Invalid field "" passed to sort()`, which the handler also answers as **500**.
 
-## Usage with Claude
+## Results
 
-The `payload-repro` skill (`.claude/skills/payload-repro/SKILL.md`) does the whole flow:
+<!-- matrix:start -->
+_Run on 2026-12-15, database: mongodb, Node 24.24.0. Tests assert the correct behaviour, so a failing test means the bug is present._
 
-> I have this bug: duplicating a localized document drops the non-default locales. Reproduce it in 3.94.2, v3 latest, v4 beta latest and v4 canary latest.
+| Asked for | Version | Result | Types | Integration |
+|---|---|---|---|---|
+| `3.94.0` | [`3.94.0`](apps/v3.94.0) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| `3.96.0` | [`3.96.0`](apps/v3.96.0) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| `v4-canary` | [`4.0.0-canary.20261215`](apps/v4.0.0-canary.20261215) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
 
-It creates the branch, scaffolds the apps, writes and checks the reproduction, runs the matrix, writes the README, commits and gives you the branch link.
+<details><summary>Failures</summary>
 
-Then, on that branch, the `payload-bug-report` skill (`.claude/skills/payload-bug-report/SKILL.md`) writes the GitHub issue:
+- `3.94.0` integration: answers where="\"" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{\"title\":" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="not json" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where=1 (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where="text" (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=null (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=[] (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=true (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers data="\"" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="\"" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; drops sort="" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="-" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="," and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,," and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,,-" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort=",title" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality
+- `3.96.0` integration: answers where="\"" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{\"title\":" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="not json" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where=1 (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where="text" (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=null (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=[] (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=true (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers data="\"" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="\"" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; drops sort="" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="-" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="," and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,," and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,,-" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort=",title" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality
+- `4.0.0-canary.20261215` integration: answers where="\"" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="{\"title\":" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where="not json" with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers where=1 (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where="text" (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=null (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=[] (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers where=true (valid JSON, not an object) with a public 400: AssertionError: 200 totalDocs=5 (where was not applied): expected 200 to be 400 // Object.is equality; answers data="\"" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the collection with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="\"" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="{" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; answers data="not json" on the global with a public 400: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 400 // Object.is equality; drops sort="" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="-" and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops sort="," and uses the default sort: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,," and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort="title,,-" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality; drops empty segments in sort=",title" and keeps the real fields: AssertionError: 500 {"errors":[{"message":"Something went wrong."}]}: expected 500 to be 200 // Object.is equality
 
-> Create a bug report.
+</details>
+<!-- matrix:end -->
 
-It follows the fields of Payload's issue form ("Functionality Bug (v3)": description, reproduction link, reproduction steps, affected areas, `payload info`), with the branch link, how to run it, the version results (one version or a matrix) and evidence captured from the run: documents from the database, failing test output, the CI run. It writes `BUG_REPORT.md` on the branch (template: `.claude/skills/payload-bug-report/report-template.md`) and gives you the text ready to paste.
+## Run it
 
-## Formatting
-
-Same style as Payload (the options of its `oxfmt.config.ts`), in `.prettierrc.json`, so editors with the Prettier extension format files the same way on save. Generated files are listed in `.prettierignore`. Nothing to install: format before every commit with the Prettier version the editor extension bundles:
+Each folder in `apps/` is Payload's own `templates/blank` pinned to one exact version, with the reproduction in `repro/` (the same layout as `test/_community` in the Payload repo). Each app pins its Node version in `.nvmrc` and its pnpm version in `package.json` (`packageManager`).
 
 ```bash
-npx --yes prettier@3.7.4 --write .
+cd apps/v4.0.0-canary.20261215
+nvm use && corepack enable   # Node and pnpm versions of this app
+pnpm install
+pnpm dev        # http://localhost:3000/admin, logged in automatically, fresh database on every start
+pnpm test:int   # repro/int.spec.ts
+pnpm test:e2e   # repro/e2e.spec.ts
 ```
 
-This repository is public: reproductions use made-up content, and nothing from private projects, ticket systems or internal systems is committed.
+Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free port each start). `pnpm dev` and `pnpm test:int` print its address first, as `[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/...`; paste it into MongoDB Compass to look at the data.
 
-## Usage by hand
+### In the admin panel
 
-Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).
+Run `pnpm test:int`.
+
+The same requests against `pnpm dev`:
 
 ```bash
-git switch -c bug/my-bug
-node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # MongoDB by default; --db sqlite for SQLite
-cd apps/v3.94.2 && nvm use && pnpm install && pnpm dev           # write the repro in repro/, check it
-cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions (except each app's repro.localFiles)
-node scripts/matrix.mjs --write                                   # run everything, table into README.md
-node scripts/run.mjs apps/v4.0.0-beta.14 pnpm dev                 # any command in an app, with its Node and pnpm
+curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:3000/api/posts?where=%22'
+curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:3000/api/globals/settings?data=%22'
+curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:3000/api/posts?sort=&limit=1'
 ```
 
-Version specs: an exact version (`3.94.2`), a dist-tag (`latest`, `beta`, `canary`) or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`). They are resolved against npm when scaffolding, and the exact version becomes the folder name, so the branch keeps meaning the same thing after new releases.
+`where=%22` and `data=%22` answer 500. `sort=` answers 500. A valid `where` object and a valid `sort=title` answer 200.
 
-## How results are read
+## Files
 
-Tests in `describe('sanity')` must pass everywhere. Every other test asserts the correct behaviour, so it fails where the bug is present.
+| File                    | What it is                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `repro/repro.config.ts` | The bug's config (collections, fields, hooks...). Same in every version.                                              |
+| `repro/int.spec.ts`     | `bug` tests assert the correct behaviour, so they fail where the bug is present. `sanity` tests must pass everywhere. |
+| `repro/e2e.spec.ts`     | Admin panel tests, same convention.                                                                                   |
+| `repro/config.ts`       | The blank template's config for that version, with the DB adapter, auto-login and seed added.                         |
 
-| Result            | Meaning                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 🐛 reproduced     | a bug test failed, sanity passed                                                                                             |
-| ✅ not reproduced | all bug tests passed                                                                                                         |
-| ⚠️ setup error    | type errors (`tsc --noEmit`, after `payload generate:types`), sanity failed or the suite crashed: says nothing about the bug |
+To move it into `test/_community` of the Payload repo: copy `repro/collections/*` and the contents of `repro.config.ts` into `test/_community/config.ts`, and the `bug` tests into `test/_community/int.spec.ts` / `e2e.spec.ts`.
 
-## CI
+## Version differences
 
-On every push to a branch other than `main`, `.github/workflows/matrix.yml` runs each app in its own job and writes the table to the run summary. As in Payload's CI, a failing test makes its job red: a version that reproduces the bug (🐛) or has a setup error (⚠️) shows a red job, a version where the bug is fixed (✅) a green one. The table in the summary tells 🐛 and ⚠️ apart. E2E tests run when `repro/e2e.spec.ts` was changed from the starter file (or always/never via "Run workflow").
-
-## Databases
-
-- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. It runs on a random free port each start; the first line of output is its address (`[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/payload-dev?replicaSet=testset`), ready to paste into MongoDB Compass. Set `DATABASE_URL` to use your own server instead.
-- `sqlite` (`--db sqlite`): a file in `apps/<app>/.db/`, wiped on every start.
-- Postgres is not supported yet.
-
-## Node and pnpm
-
-When scaffolding, each app gets the toolchain its Payload version asks for in its template's `engines`:
-
-- `apps/<app>/.nvmrc`: an exact Node version. By default the newest Node 24 release, the oldest major Payload 4 supports, so every version runs on the same Node and Node isn't a difference between them. `--node 22` (or an exact version) overrides it.
-- `"packageManager": "pnpm@<version>"` in the app's `package.json`, used by corepack.
-
-`scripts/matrix.mjs` switches automatically: it takes the app's Node from nvm (installing it if needed) and runs `pnpm` through that Node's corepack. By hand, run `nvm use` in the app folder; with `corepack enable` once, `pnpm` then follows `packageManager`. CI reads the same two files.
-
-## Notes
-
-- Date-stamped canaries (`4.0.0-canary.YYYYMMDD`) have no git tag, so their template comes from `main` at scaffold time. The commit is recorded in the app's `package.json` under `repro.template`.
-- Payload 4 requires Node 24.22.3+ (3.x also runs on 22), and its Local API no longer defaults `overrideAccess` to `true`: pass it explicitly.
+None. The same requests fail the same way on 3.94.0, 3.96.0, and 4.0.0-canary.20261215.
