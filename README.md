@@ -49,7 +49,14 @@ Database: MongoDB (single-node replica set, so transactions are enabled), no set
 
 ### In the admin panel
 
-Not needed: run `pnpm test:int`.
+Three posts are created on start, all with `text` `original`. Saving `doc 2` always fails (`beforeChange` hook).
+
+1. Run `pnpm dev` and open http://localhost:3000/admin/collections/posts.
+2. Select all three posts and click **Edit**.
+3. In "Select fields to edit", choose **Text**, enter `updated` and click **Save**. The message says "Unable to update 1 out of 3 Posts."
+4. Reload the list: two posts are unchanged. `doc 2` failed, and `doc 1` was rolled back with it. Only `doc 3` has `updated`.
+
+Bulk edit processes the newest post first, so the posts are created in reverse order (`doc 1` last).
 
 ## Files
 

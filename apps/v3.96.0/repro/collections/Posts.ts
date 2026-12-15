@@ -7,6 +7,7 @@ export const failingTitle = 'doc 2'
 export const Posts: CollectionConfig = {
   slug: postsSlug,
   admin: {
+    defaultColumns: ['title', 'text'],
     useAsTitle: 'title',
   },
   fields: [
