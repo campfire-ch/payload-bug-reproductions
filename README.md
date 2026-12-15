@@ -19,12 +19,14 @@ _Run on 2026-12-15, database: mongodb, Node 24.24.0. Tests assert the correct be
 | Asked for   | Version                                                | Result                | Types | Integration   | E2E               |
 | ----------- | ------------------------------------------------------ | --------------------- | ----- | ------------- | ----------------- |
 | `3.94.2`    | [`3.94.2`](apps/v3.94.2)                               | **🐛 reproduced**     | ✅ ok | — no bug test | 🐛 reproduced     |
+| `3.95.0`    | [`3.95.0`](apps/v3.95.0)                               | **🐛 reproduced**     | ✅ ok | — no bug test | 🐛 reproduced     |
 | `3.96.0`    | [`3.96.0`](apps/v3.96.0)                               | **🐛 reproduced**     | ✅ ok | — no bug test | 🐛 reproduced     |
 | `v4-canary` | [`4.0.0-canary.20261213`](apps/v4.0.0-canary.20261213) | **✅ not reproduced** | ✅ ok | — no bug test | ✅ not reproduced |
 
 <details><summary>Failures</summary>
 
 - `3.94.2` e2e: the Versions tab shows "Currently Published" in every published locale: Error: expect(locator).toContainText(expected) failed
+- `3.95.0` e2e: the Versions tab shows "Currently Published" in every published locale: Error: expect(locator).toContainText(expected) failed
 - `3.96.0` e2e: the Versions tab shows "Currently Published" in every published locale: Error: expect(locator).toContainText(expected) failed
 
 </details>
