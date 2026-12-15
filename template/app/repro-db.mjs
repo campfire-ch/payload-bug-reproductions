@@ -19,6 +19,8 @@ if (sep < 0 || !name || !command) {
 }
 
 const env = { ...process.env }
+const log = (msg) => console.log(`[repro-db] ${msg}`)
+const hidePassword = (url) => url.replace(/\/\/([^:/@]+):[^@]*@/, '//$1:***@')
 let stop = async () => {}
 
 if (DB === 'sqlite') {
@@ -26,13 +28,17 @@ if (DB === 'sqlite') {
   fs.mkdirSync(dir, { recursive: true })
   for (const f of fs.readdirSync(dir)) if (f.startsWith(`${name}.db`)) fs.rmSync(path.join(dir, f))
   env.DATABASE_URL = `file:./.db/${name}.db`
+  log(`SQLite (wiped on start): ${env.DATABASE_URL}`)
 } else if (DB === 'mongodb') {
   if (process.env.DATABASE_URL) {
     env.DATABASE_URL = process.env.DATABASE_URL // bring your own (e.g. a CI service)
+    log(`MongoDB from DATABASE_URL (not wiped): ${hidePassword(env.DATABASE_URL)}`)
   } else {
     const { MongoMemoryReplSet } = await import('mongodb-memory-server')
     const server = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
     env.DATABASE_URL = server.getUri(`payload-${name}`)
+    // random free port on every start; paste the URL into MongoDB Compass to look at the data
+    log(`MongoDB (in memory, wiped on start): ${env.DATABASE_URL}`)
     stop = () => server.stop()
   }
 } else {

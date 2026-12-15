@@ -77,7 +77,7 @@ On every push to a branch other than `main`, `.github/workflows/matrix.yml` runs
 
 ## Databases
 
-- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. Set `DATABASE_URL` to use your own server instead.
+- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. It runs on a random free port each start; the first line of output is its address (`[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/payload-dev?replicaSet=testset`), ready to paste into MongoDB Compass. Set `DATABASE_URL` to use your own server instead.
 - `sqlite` (`--db sqlite`): a file in `apps/<app>/.db/`, wiped on every start.
 - Postgres is not supported yet.
 
