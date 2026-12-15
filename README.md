@@ -10,6 +10,8 @@ When one locale is published (`payload.update({ locale: 'en', data: { ..., _stat
 
 Steps in each test: publish `en`, publish `fr` with the same row ids, then publish `en` again with the rows moved (or a new row inserted first), and read the published `fr` document.
 
+> One cause, two effects. Rows are paired by index, not by `id`. In an **array**, every row has the same fields, so another row's value is saved without an error: wrong data, silently. With **blocks of different types**, the copied value can have the wrong type for the new block (a string in a number field), so MongoDB rejects the write with a `CastError` and the document cannot be published at all.
+
 **Expected:** Rows are paired by `id`: every row keeps its own `fr` values, and a new row has no `fr` value.
 
 **Actual:**
@@ -58,10 +60,10 @@ Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free por
 
 The array case is not visible in the admin panel: only the published document is wrong, and the edit view shows the draft. To look at the stored data, connect MongoDB Compass to the address `pnpm dev` prints first (add `?directConnection=true`): `others` holds the published document, `_others_versions` the drafts.
 
-1. Open http://localhost:3000/admin/collections/others/create?locale=fr, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
+1. Open `http://localhost:3000/admin/collections/others/create?locale=fr`, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
 2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
 3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
-4. Open http://localhost:3000/api/others/<id>?locale=fr&depth=0 (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
+4. Open `http://localhost:3000/api/others/<id>?locale=fr&depth=0` (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
 
 Blocks of different types (`CastError`):
 

@@ -10,6 +10,8 @@ Still broken in [3.94.2](https://github.com/campfire-ch/payload-bug-reproduction
 
 ## Describe the Bug
 
+> One cause, two effects. Rows are paired by index, not by `id`. In an **array**, every row has the same fields, so another row's value is saved without an error: wrong data, silently. With **blocks of different types**, the copied value can have the wrong type for the new block (a string in a number field), so MongoDB rejects the write with a `CastError` and the document cannot be published at all.
+
 Setup below. Publish `en`, publish `fr` with the same row ids, then publish `en` only with the rows changed, and read the published `fr`.
 
 **Expected:** Every row keeps its own `fr` values, and a new row has none.
@@ -63,10 +65,10 @@ Start with [`apps/v4.0.0-canary.20261215`](https://github.com/campfire-ch/payloa
 
 `pnpm dev` (you are logged in automatically), then:
 
-1. Open http://localhost:3000/admin/collections/others/create?locale=fr, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
+1. Open `http://localhost:3000/admin/collections/others/create?locale=fr`, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
 2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
 3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
-4. Open http://localhost:3000/api/others/<id>?locale=fr&depth=0 (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
+4. Open `http://localhost:3000/api/others/<id>?locale=fr&depth=0` (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
 
 Blocks of different types (`CastError`):
 
