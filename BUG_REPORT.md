@@ -1,10 +1,3 @@
-<!--
-Bug report for Payload's GitHub issue form "Functionality Bug (v3)"
-(https://github.com/payloadcms/payload/issues/new?template=1.bug_report_v3.yml).
-Each "##" section below is one field of that form, in the same order: paste each one into its field.
-Template of the payload-bug-report skill. Remove this comment before pasting.
--->
-
 **Title:** Copy to locale throws when a localized named tab has no data in the target locale
 
 ## Describe the Bug
@@ -19,11 +12,11 @@ A collection with drafts has one localized named tab, `tab`, with a text field `
 TypeError: Cannot use 'in' operator to search for 'text' in undefined
 ```
 
-**Cause:** For `fr`, `findByID` returns the key `tab` with the value `undefined`. The [named-tab branch](https://github.com/payloadcms/payload/blob/v3.96.0/packages/ui/src/utilities/copyDataFromLocale.ts#L164-L173) walks the tab whenever `tab.name in toLocaleData`, so the [`text` case](https://github.com/payloadcms/payload/blob/v3.96.0/packages/ui/src/utilities/copyDataFromLocale.ts#L126-L134) evaluates `'text' in undefined`. Arrays, blocks and scalar fields first replace a `null` or `undefined` target with the source value; named tabs do not.
+**Cause:** For `fr`, `findByID` returns the key `tab` with the value `undefined`. The [named-tab branch](https://github.com/payloadcms/payload/blob/v3.96.0/packages/ui/src/utilities/copyDataFromLocale.ts#L164-L173) walks the tab whenever `tab.name in toLocaleData`, so the `text` [case](https://github.com/payloadcms/payload/blob/v3.96.0/packages/ui/src/utilities/copyDataFromLocale.ts#L126-L134) evaluates `'text' in undefined`. Arrays, blocks and scalar fields first replace a `null` or `undefined` target with the source value; named tabs do not.
 
 **Versions:** Broken in [3.94.2](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/copy-to-locale-undefined-named-tab/apps/v3.94.2), [3.96.0](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/copy-to-locale-undefined-named-tab/apps/v3.96.0) and [4.0.0-canary.20261215](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/copy-to-locale-undefined-named-tab/apps/v4.0.0-canary.20261215).
 
-**Evidence:** [failing test](https://github.com/campfire-ch/payload-bug-reproductions/blob/a73fdb3c7c60274d7b18b7c635dfde96390f8653/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L52-L90)
+**Evidence:** [failing test](https://github.com/campfire-ch/payload-bug-reproductions/blob/a73fdb3c7c60274d7b18b7c635dfde96390f8653/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L52-L90), [CI run](https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49544017084) (red because the test fails in every version)
 
 ```ts
 localization: { defaultLocale: 'en', fallback: false, locales: ['en', 'fr'] }
