@@ -39,7 +39,18 @@ if (DB === 'sqlite') {
     env.DATABASE_URL = server.getUri(`payload-${name}`)
     // random free port on every start; paste the URL into MongoDB Compass to look at the data
     log(`MongoDB (in memory, wiped on start): ${env.DATABASE_URL}`)
-    stop = () => server.stop()
+    stop = async ({ signalled }) => {
+      // Ctrl+C reaches mongod too (same process group), so it may already be shutting down. Wait for
+      // it (at most 2s), or server.stop() tries to connect to it and warns "ECONNREFUSED".
+      if (signalled) {
+        const running = server.servers
+          .map((s) => s.instanceInfo?.instance.mongodProcess)
+          .filter((p) => p && p.exitCode === null && p.signalCode === null)
+        const exited = running.map((p) => new Promise((resolve) => p.once('exit', resolve)))
+        await Promise.race([Promise.all(exited), new Promise((r) => setTimeout(r, 2000))])
+      }
+      await server.stop()
+    }
   }
 } else {
   console.error(`Unsupported repro.db "${DB}"`)
@@ -47,8 +58,13 @@ if (DB === 'sqlite') {
 }
 
 const child = spawn(command, { env, shell: true, stdio: 'inherit' })
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig))
+let signalled = false
+for (const sig of ['SIGINT', 'SIGTERM'])
+  process.on(sig, () => {
+    signalled = true
+    child.kill(sig)
+  })
 child.on('exit', async (code, signal) => {
-  await stop()
+  await stop({ signalled })
   process.exit(code ?? (signal ? 1 : 0))
 })
