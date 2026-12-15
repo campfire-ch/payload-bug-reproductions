@@ -1,22 +1,19 @@
 <!--
-Follow-up comment for payloadcms/payload#18677 (3.x) / #18678 (4.x), from the payload-bug-report skill.
-The bug is already reported there, so this keeps the issue form's sections but drops the title and the areas.
-Remove this comment before pasting.
+Bug report for Payload's "Functionality Bug" form, from the payload-bug-report skill.
+Each "##" section is one field of the form. Remove this comment before pasting.
 -->
 
-**Reproduction across versions:** https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index
-
-Still broken in [3.94.2](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v3.94.2), [3.96.0](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v3.96.0) and [4.0.0-canary.20261215](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v4.0.0-canary.20261215), on MongoDB. Two cases not in the issues yet: an **inserted** row, and blocks of **different types** swapping places, which makes the publish fail with a `CastError` on MongoDB.
+**Title:** [v3 + v4] Publishing one locale pairs array and block rows by index: rows get another row's locales, or a CastError blocks the publish
 
 ## Describe the Bug
 
-> One cause, two effects. Rows are paired by index, not by `id`. In an **array**, every row has the same fields, so another row's value is saved without an error: wrong data, silently. With **blocks of different types**, the copied value can have the wrong type for the new block (a string in a number field), so MongoDB rejects the write with a `CastError` and the document cannot be published at all.
+When one locale is published, Payload keeps the other locales by merging the incoming rows of a non-localized `array` or `blocks` field with the stored rows. It pairs them **by index, not by `id`**. So after a row is moved, inserted or removed, each row gets the other locales of whichever row used to be at its position.
 
-Setup below. Publish `en`, publish `fr` with the same row ids, then publish `en` only with the rows changed, and read the published `fr`.
+**One cause, two effects.** In an **array**, every row has the same fields, so another row's value is saved without an error: wrong data, silently. With **blocks of different types**, the copied value can have the wrong type for the new block (a string in a number field), so MongoDB rejects the write with a `CastError` and the document cannot be published at all.
 
 **Expected:** Every row keeps its own `fr` values, and a new row has none.
 
-**Actual:**
+**Actual:** (publish `en`, publish `fr` with the same row ids, then publish `en` only with the rows changed, and read the published `fr`)
 
 - Rows A and B swapped: B has `"A FR text"`, A has `"B FR text"`.
 - New row inserted before A: the new row gets `"A FR text"`, A gets `null`.
@@ -30,7 +27,9 @@ CastError: Cast to embedded failed for value "{
 }" (type Object) at path "blocks" for model "others" because of "CastError"
 ```
 
-**Cause:** the same index pairing as in the issues, unchanged in 3.96.0 ([L102](https://github.com/payloadcms/payload/blob/v3.96.0/packages/payload/src/utilities/mergeLocalizedData.ts#L102), [L159-L160](https://github.com/payloadcms/payload/blob/v3.96.0/packages/payload/src/utilities/mergeLocalizedData.ts#L159-L160)) and on `main` ([L134](https://github.com/payloadcms/payload/blob/5efb6c3beb2e67c4cc9e6ca251701de606a54fbd/packages/payload/src/utilities/mergeLocalizedData.ts#L134), [L188-L189](https://github.com/payloadcms/payload/blob/5efb6c3beb2e67c4cc9e6ca251701de606a54fbd/packages/payload/src/utilities/mergeLocalizedData.ts#L188-L189)).
+**Cause:** `mergeLocalizedData` takes `existingValue[index]` for array and block rows, in 3.96.0 ([L102](https://github.com/payloadcms/payload/blob/v3.96.0/packages/payload/src/utilities/mergeLocalizedData.ts#L102), [L159-L160](https://github.com/payloadcms/payload/blob/v3.96.0/packages/payload/src/utilities/mergeLocalizedData.ts#L159-L160)) and on `main` ([L134](https://github.com/payloadcms/payload/blob/5efb6c3beb2e67c4cc9e6ca251701de606a54fbd/packages/payload/src/utilities/mergeLocalizedData.ts#L134), [L188-L189](https://github.com/payloadcms/payload/blob/5efb6c3beb2e67c4cc9e6ca251701de606a54fbd/packages/payload/src/utilities/mergeLocalizedData.ts#L188-L189)). Each merged row starts as a copy of that stored row.
+
+**Versions:** Broken in [3.94.2](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v3.94.2), [3.96.0](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v3.96.0) and [4.0.0-canary.20261215](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/localized-row-merge-pairs-by-index/apps/v4.0.0-canary.20261215), on MongoDB.
 
 **Evidence:** failing tests ([reorder](https://github.com/campfire-ch/payload-bug-reproductions/blob/c36e3fba7b8369b49100868201828ace7b77eb01/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L64-L96), [insert](https://github.com/campfire-ch/payload-bug-reproductions/blob/c36e3fba7b8369b49100868201828ace7b77eb01/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L98-L119), [blocks](https://github.com/campfire-ch/payload-bug-reproductions/blob/c36e3fba7b8369b49100868201828ace7b77eb01/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L121-L156)), [CI run](https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49576220881).
 
@@ -53,7 +52,7 @@ CastError: Cast to embedded failed for value "{
 // localization: { locales: ['en', 'fr'], defaultLocale: 'en', fallback: false }
 ```
 
-**Related:** #18680 matches rows by `id` (and `blockType` for blocks), which should cover these cases; not tested against this branch.
+**Related:** GitHub issues https://github.com/payloadcms/payload/issues/18677 (3.x) and https://github.com/payloadcms/payload/issues/18678 (4.x) report the array case and stale block fields on SQLite; this adds the inserted row and the MongoDB `CastError`. Pull request https://github.com/payloadcms/payload/pull/18680 matches rows by `id` (and `blockType` for blocks), which should cover these cases; not tested against this branch.
 
 ## Link to the code that reproduces this issue
 
@@ -65,16 +64,18 @@ Start with [`apps/v4.0.0-canary.20261215`](https://github.com/campfire-ch/payloa
 
 `pnpm dev` (you are logged in automatically), then:
 
+**Array: wrong text, no error**
+
 1. Open `http://localhost:3000/admin/collections/others/create?locale=fr`, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
 2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
 3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
 4. Open `http://localhost:3000/api/others/<id>?locale=fr&depth=0` (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
 
-Blocks of different types (`CastError`):
+**Blocks of different types: CastError**
 
-5. Create a new document in `en` with a **Number Block** (`1`) and a **Text Block** (`EN text`), and click **Publish in en**.
-6. Switch to `fr`, enter `2` and `FR text`, and click **Publish in fr**.
-7. Switch to `en`, open the Text Block's menu, click **Move Up**, and click **Publish in en**. The admin panel shows "Something went wrong."; the `CastError` is in the `pnpm dev` terminal, and nothing is saved.
+1. Create a new document in `en` with a **Number Block** (`1`) and a **Text Block** (`EN text`), and click **Publish in en**.
+2. Switch to `fr`, enter `2` and `FR text`, and click **Publish in fr**.
+3. Switch to `en`, open the Text Block's menu, click **Move Up**, and click **Publish in en**. The admin panel shows "Something went wrong."; the `CastError` is in the `pnpm dev` terminal, and nothing is saved.
 
 Or run the test, which fails while the bug is present:
 
@@ -85,6 +86,11 @@ cd apps/v4.0.0-canary.20261215
 nvm use && corepack enable && pnpm install
 pnpm test:int
 ```
+
+## Which area(s) are affected?
+
+- `area: core`
+- `db: mongodb`
 
 ## Environment Info
 
