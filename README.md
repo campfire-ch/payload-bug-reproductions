@@ -12,10 +12,11 @@ Steps in each test: publish `en`, publish `fr` with the same row ids, then publi
 
 **Expected:** Rows are paired by `id`: every row keeps its own `fr` values, and a new row has no `fr` value.
 
-**Actual:** - Reordered array rows: row B now has row A's `fr` text, and row A has row B's.
+**Actual:**
 
+- Reordered array rows: row B now has row A's `fr` text, and row A has row B's.
 - Row inserted first: the new row gets row A's `fr` text, and row A loses its own.
-- Blocks of different types swapped: the update fails with `CastError: Cast to embedded failed ... at path "blocks"`, so the document cannot be published.
+- Blocks of different types swapped: the publish fails with `CastError: Cast to embedded failed ... at path "blocks"` and nothing is saved. The admin panel and the REST response only say "Something went wrong."; the `CastError` is printed only in the terminal running `pnpm dev`.
 
 ## Results
 
@@ -55,12 +56,18 @@ Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free por
 
 ### By hand
 
-The bug is not visible in the admin panel: only the published document is wrong, and the edit view shows the draft.
+The array case is not visible in the admin panel: only the published document is wrong, and the edit view shows the draft. To look at the stored data, connect MongoDB Compass to the address `pnpm dev` prints first (add `?directConnection=true`): `others` holds the published document, `_others_versions` the drafts.
 
 1. Open http://localhost:3000/admin/collections/others/create?locale=fr, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
 2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
 3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
 4. Open http://localhost:3000/api/others/<id>?locale=fr&depth=0 (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
+
+Blocks of different types (`CastError`):
+
+5. Create a new document in `en` with a **Number Block** (`1`) and a **Text Block** (`EN text`), and click **Publish in en**.
+6. Switch to `fr`, enter `2` and `FR text`, and click **Publish in fr**.
+7. Switch to `en`, open the Text Block's menu, click **Move Up**, and click **Publish in en**. The admin panel shows "Something went wrong."; the `CastError` is in the `pnpm dev` terminal, and nothing is saved.
 
 ## Files
 
