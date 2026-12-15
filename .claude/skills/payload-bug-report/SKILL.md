@@ -60,7 +60,7 @@ Every report has evidence: real output from this machine or CI, copied exactly, 
 3. **The message**, inline: the assertion diff or error message from `apps/<app>/.matrix/int.json` (or `e2e.json`), at most 5 lines in a `text` block. Only the message: no stack trace, no `node_modules` paths.
 4. **The Payload source lines** that cause it, when you read the source: a link with line range into `payloadcms/payload`, so nobody has to find the file:
    - a released version that reproduces: its tag, `https://github.com/payloadcms/payload/blob/v<version>/packages/<pkg>/src/<path>#L<from>-L<to>` (`gh api repos/payloadcms/payload/git/ref/tags/v<version>` must exist);
-   - a canary or beta without a tag: a commit SHA on `main` whose file is the same as the shipped one. Packages ship their `src/`, so compare `apps/<app>/node_modules/@payloadcms/<pkg>/src/<path>` with `gh api 'repos/payloadcms/payload/contents/packages/<pkg>/src/<path>?ref=<sha>' --jq .content | base64 -d`; link only if they are identical.
+   - a canary or beta without a tag: a commit SHA on `main` whose file is the same as the shipped one. Packages ship `dist/` only, but each source map holds the original file: `node -e "const fs=require('fs');process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],'utf8')).sourcesContent[0])" apps/<app>/node_modules/@payloadcms/<pkg>/dist/<path>.js.map`. Compare it with `gh api 'repos/payloadcms/payload/contents/packages/<pkg>/src/<path>.ts?ref=<sha>' --jq .content | base64 -d`; link only if they are identical. Do the same check for a tag link when in doubt.
 
    Read the linked lines again before you write them down: the link must land on the code the sentence talks about.
 
