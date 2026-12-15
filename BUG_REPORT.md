@@ -7,7 +7,7 @@ Each "##" section is one field of the form. Remove this comment before pasting.
 
 ## Describe the Bug
 
-When one locale is published, Payload keeps the other locales by merging the incoming rows of a non-localized `array` or `blocks` field with the stored rows. It pairs them **by index, not by `id`**. So after a row is moved, inserted or removed, each row gets the other locales of whichever row used to be at its position.
+When one locale is published, Payload keeps the other locales by merging the incoming rows of a non-localized `array` or `blocks` field with the stored rows. It pairs them **by index**, not by `id`. So after a row is moved, inserted or removed, each row gets the other locales of whichever row used to be at its position.
 
 **One cause, two effects.** In an **array**, every row has the same fields, so another row's value is saved without an error: wrong data, silently. With **blocks of different types**, the copied value can have the wrong type for the new block (a string in a number field), so MongoDB rejects the write with a `CastError` and the document cannot be published at all.
 
