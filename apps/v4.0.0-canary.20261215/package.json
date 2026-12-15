@@ -1,0 +1,89 @@
+{
+  "name": "payload-repro-v4.0.0-canary.20261215",
+  "version": "1.0.0",
+  "description": "Payload 4.0.0-canary.20261215 bug reproduction",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" payload build",
+    "dev": "node repro-db.mjs dev -- cross-env NODE_OPTIONS=--no-deprecation next dev",
+    "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
+    "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
+    "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
+    "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
+    "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
+    "test": "pnpm run test:int && pnpm run test:e2e",
+    "test:e2e": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test --config=playwright.config.ts",
+    "test:int": "node repro-db.mjs int -- cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
+  },
+  "dependencies": {
+    "@payloadcms/db-mongodb": "4.0.0-canary.20261215",
+    "@payloadcms/next": "4.0.0-canary.20261215",
+    "@payloadcms/plugin-mcp": "4.0.0-canary.20261215",
+    "@payloadcms/richtext-lexical": "4.0.0-canary.20261215",
+    "@payloadcms/transformer-sharp": "4.0.0-canary.20261215",
+    "@payloadcms/ui": "4.0.0-canary.20261215",
+    "cross-env": "10.1.0",
+    "dotenv": "16.4.7",
+    "graphql": "^16.8.1",
+    "next": "16.5.0",
+    "payload": "4.0.0-canary.20261215",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@testing-library/react": "16.3.0",
+    "@types/node": "24.12.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.5.2",
+    "eslint": "^9.16.0",
+    "eslint-config-next": "16.5.0",
+    "jsdom": "28.0.0",
+    "oxfmt": "^0.73.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vite-tsconfig-paths": "6.0.5",
+    "vitest": "5.0.1",
+    "mongodb-memory-server": "^12.0.0"
+  },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "pnpm": "^9 || ^10 || ^11"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "unrs-resolver",
+      "mongodb-memory-server"
+    ]
+  },
+  "packageManager": "pnpm@10.28.0",
+  "repro": {
+    "spec": "v4-canary",
+    "version": "4.0.0-canary.20261215",
+    "channel": "canary",
+    "publishedAt": "2026-12-15T07:24:50.920Z",
+    "template": {
+      "ref": "main",
+      "commit": "c3ed5e1e2834d53202d56c94beed171ec0f71339",
+      "exactMatch": false
+    },
+    "db": "mongodb",
+    "toolchain": {
+      "node": "24.24.0",
+      "pnpm": "10.28.0"
+    },
+    "templateCollections": [
+      "Folders.ts",
+      "Media.ts",
+      "Tags.ts",
+      "Users.ts"
+    ],
+    "localFiles": [
+      "repro.config.ts"
+    ]
+  }
+}
