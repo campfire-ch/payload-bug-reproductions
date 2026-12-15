@@ -45,7 +45,7 @@ pnpm test:int   # repro/int.spec.ts
 pnpm test:e2e   # repro/e2e.spec.ts
 ```
 
-Database: MongoDB, no setup needed (MongoDB runs in memory).
+Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free port each start). `pnpm dev` and `pnpm test:int` print its address first, as `[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/...`; paste it into MongoDB Compass to look at the data.
 
 ### In the admin panel
 
