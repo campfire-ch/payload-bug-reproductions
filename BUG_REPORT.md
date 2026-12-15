@@ -19,7 +19,7 @@ With `mongooseAdapter({ bulkOperationsSingleTransaction: true })`, each document
 
 **Versions:** Broken in [3.94.2](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/bulk-operations-single-transaction-outer-transaction/apps/v3.94.2), [3.96.0](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/bulk-operations-single-transaction-outer-transaction/apps/v3.96.0) and [4.0.0-canary.20261215](https://github.com/campfire-ch/payload-bug-reproductions/tree/bug/bulk-operations-single-transaction-outer-transaction/apps/v4.0.0-canary.20261215).
 
-**Evidence:** [failing tests](https://github.com/campfire-ch/payload-bug-reproductions/blob/a687f0a0d0e0d54b83c30486ffb8624b1e886385/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L125-L139), [CI run](https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49589969076)
+**Evidence:** [failing tests](https://github.com/campfire-ch/payload-bug-reproductions/blob/2e4aa42f88192e69a89be66b8d41b8fee1f4bb0c/apps/v4.0.0-canary.20261215/repro/int.spec.ts#L125-L139), [CI run](https://github.com/campfire-ch/payload-bug-reproductions/actions/runs/49593920128)
 
 ```ts
 db: mongooseAdapter({ bulkOperationsSingleTransaction: true, url })
@@ -43,21 +43,10 @@ Start with [`apps/v4.0.0-canary.20261215`](https://github.com/campfire-ch/payloa
 
 ## Reproduction Steps
 
-1. Use the config above with a MongoDB replica set (transactions are off without one).
-2. Create three posts with `title` `doc 1`, `doc 2`, `doc 3` and `text` `original`.
-3. Bulk update them:
-
-   ```ts
-   const result = await payload.update({
-     collection: 'posts',
-     data: { text: 'updated' },
-     overrideAccess: true,
-     sort: 'title',
-     where: { title: { in: ['doc 1', 'doc 2', 'doc 3'] } },
-   })
-   ```
-
-4. Read them with `payload.find`, without `req`: `doc 1` has `text: 'updated'` in `result.docs`, but `'original'` in the database.
+1. In `apps/v4.0.0-canary.20261215`, run `pnpm install && pnpm dev` and open http://localhost:3000/admin/collections/posts (login is automatic). It lists `doc 1`, `doc 2` and `doc 3`, all with `text` `original`.
+2. Select all three and click **Edit**.
+3. Choose the field **Text**, enter `updated` and click **Save**. The message says "Unable to update 1 out of 3 Posts."
+4. Reload the list: two posts are unchanged, `doc 2` (its hook throws) and `doc 1` (rolled back).
 
 Or run the test, which fails while the bug is present:
 
