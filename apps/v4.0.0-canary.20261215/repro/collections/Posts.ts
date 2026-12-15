@@ -1,14 +1,17 @@
 import type { CollectionConfig } from 'payload'
 
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
-
-// Mirrors test/_community/collections/Posts in the Payload monorepo
 export const postsSlug = 'posts'
 
+// The template's posts collection with drafts and one localized named tab. The tab value for a
+// locale that was never saved is missing, which is the shape copy-to-locale has to handle.
+// `title` is only there for the sanity tests and the seed.
 export const Posts: CollectionConfig = {
   slug: postsSlug,
   admin: {
     useAsTitle: 'title',
+  },
+  versions: {
+    drafts: true,
   },
   fields: [
     {
@@ -16,11 +19,19 @@ export const Posts: CollectionConfig = {
       type: 'text',
     },
     {
-      name: 'content',
-      type: 'richText',
-      editor: lexicalEditor({
-        features: ({ defaultFeatures }) => [...defaultFeatures],
-      }),
+      type: 'tabs',
+      tabs: [
+        {
+          name: 'tab',
+          localized: true,
+          fields: [
+            {
+              name: 'text',
+              type: 'text',
+            },
+          ],
+        },
+      ],
     },
   ],
 }

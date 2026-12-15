@@ -11,7 +11,6 @@ import config from '@payload-config'
 import { createPayloadRequest, getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { insightsSlug } from './collections/Insights'
 import { postsSlug } from './collections/Posts'
 import { devUser } from './credentials'
 import { RESTClient } from './helpers/restClient'
@@ -52,9 +51,9 @@ describe('sanity', () => {
 describe('bug', () => {
   it('copies a localized named tab into a locale that has no tab data', async () => {
     const doc = await payload.create({
-      collection: insightsSlug,
-      data: { meta: { title: 'SEO title' } },
-      locale: 'de-CH',
+      collection: postsSlug,
+      data: { tab: { text: 'EN text' } },
+      locale: 'en',
       overrideAccess: true,
     })
 
@@ -72,21 +71,21 @@ describe('bug', () => {
 
     // Same function the admin "Copy to locale" server action runs (copyDataFromLocaleHandler).
     await copyDataFromLocale({
-      collectionSlug: insightsSlug,
+      collectionSlug: postsSlug,
       docID: doc.id,
-      fromLocale: 'de-CH',
+      fromLocale: 'en',
       overrideData: false,
       req,
-      toLocale: 'fr-CH',
+      toLocale: 'fr',
     })
 
     const stored = await payload.findByID({
       id: doc.id,
-      collection: insightsSlug,
+      collection: postsSlug,
       draft: true,
-      locale: 'fr-CH',
+      locale: 'fr',
       overrideAccess: true,
     })
-    expect(stored.meta?.title).toBe('SEO title')
+    expect(stored.tab?.text).toBe('EN text')
   })
 })

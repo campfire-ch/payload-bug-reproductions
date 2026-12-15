@@ -2,19 +2,17 @@
 
 ## The bug
 
-An `insights` collection has drafts and one named tab, `meta` (label SEO), with `localized: true` and a `title` text field. Locales are `de-CH` (default) and `fr-CH`, `fallback: false`. Create a document in `de-CH` with `meta.title` set to `SEO title`, and never save `fr-CH`.
+The `posts` collection has drafts and one localized named tab, `tab`, with a text field `text`. Locales are `en` (default) and `fr`, `fallback: false`. Create a post in `en` with `tab.text` set to `EN text`, and never save `fr`.
 
-Copy to locale (`copyDataFromLocale`, `overrideData: false`) from `de-CH` to `fr-CH` throws before it writes anything:
+Copy to locale (`copyDataFromLocale`, `overrideData: false`) from `en` to `fr` throws before it writes anything:
 
-`TypeError: Cannot use 'in' operator to search for 'title' in undefined`
+`TypeError: Cannot use 'in' operator to search for 'text' in undefined`
 
-`findByID` of `fr-CH` with `draft: true` returns the tab as `undefined`, but the key `meta` is still present. The named-tab branch treats “key present” as “value is an object” and walks `meta`’s fields. The `title` field then evaluates `'title' in undefined`. Array, block, and scalar fields already replace a null or undefined value with the source value; this branch does not, so the SEO title is never copied.
+`findByID` of `fr` with `draft: true` returns the tab as `undefined`, but the key `tab` is still present. The named-tab branch treats “key present” as “value is an object” and walks the tab's fields. The `text` field then evaluates `'text' in undefined`. Array, block, and scalar fields already replace a null or undefined value with the source value; this branch does not, so nothing is copied.
 
-The same shape on any other collection (a localized named tab whose target locale was never saved) hits the same function.
+**Expected:** Copying from `en` to `fr` writes `tab.text` `EN text` on the `fr` draft and does not throw.
 
-**Expected:** Copying from `de-CH` to `fr-CH` writes `meta.title` `SEO title` on the `fr-CH` draft and does not throw.
-
-**Actual:** In 3.94.2, 3.96.0, and 4.0.0-canary.20261215 the call throws `TypeError: Cannot use 'in' operator to search for 'title' in undefined` and `fr-CH` is unchanged.
+**Actual:** In 3.94.2, 3.96.0, and 4.0.0-canary.20261215 the call throws `TypeError: Cannot use 'in' operator to search for 'text' in undefined` and `fr` is unchanged.
 
 ## Results
 
@@ -30,9 +28,9 @@ _Run on 2026-12-15, database: mongodb, Node 24.24.0. Tests assert the correct be
 
 <details><summary>Failures</summary>
 
-- `3.94.2` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'title' in undefined
-- `3.96.0` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'title' in undefined
-- `4.0.0-canary.20261215` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'title' in undefined
+- `3.94.2` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'text' in undefined
+- `3.96.0` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'text' in undefined
+- `4.0.0-canary.20261215` integration: copies a localized named tab into a locale that has no tab data: TypeError: Cannot use 'in' operator to search for 'text' in undefined
 
 </details>
 <!-- matrix:end -->
@@ -54,11 +52,11 @@ Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free por
 
 ### In the admin panel
 
-1. `pnpm dev`, open http://localhost:3000/admin/collections/insights/create. The locale is **German (CH)**.
-2. Open the **SEO** tab, set **Title** to `SEO title`, and save. Do not switch to French or save again.
+1. `pnpm dev`, open http://localhost:3000/admin/collections/posts/create. The locale is **en**.
+2. Open the **Tab** tab, set **Text** to `EN text`, and click **Save Draft**. Do not switch to `fr` or save again.
 3. Open the ⋮ menu at the top of the document and choose **Copy to locale**.
-4. **Copy from** stays **German (CH)**. Set **Copy to** to **French (CH)**. Leave **Overwrite existing field data** unchecked.
-5. Click **Copy**. The action fails with an error toast, and French (CH) still has no SEO title.
+4. **Copy from** stays **en**. Set **Copy to** to **fr**. Leave **Overwrite existing field data** unchecked.
+5. Click **Copy**. An error toast shows `Cannot use 'in' operator to search for 'text' in undefined`, and `fr` still has no text in the tab.
 
 The same steps fail in `apps/v3.94.2` and `apps/v3.96.0`.
 
@@ -75,4 +73,4 @@ To move it into `test/_community` of the Payload repo: copy `repro/collections/*
 
 ## Version differences
 
-Payload 4 replaced `createLocalReq` with `createPayloadRequest`. `apps/v4.0.0-canary.20261215/repro/int.spec.ts` is listed in that app's `repro.localFiles` and builds the request with `createPayloadRequest({ payload, user })`. The collection, the locales, and the assertion are the same as in 3.94.2 and 3.96.0.
+Payload 4 replaced `createLocalReq` with `createPayloadRequest`. `apps/v4.0.0-canary.20261215/repro/int.spec.ts` is listed in that app's `repro.localFiles` and builds the request with `createPayloadRequest({ payload, user })`. The collection, the locales and the assertion are the same as in 3.94.2 and 3.96.0.
