@@ -15,15 +15,13 @@ Template of the payload-bug-report skill. Remove this comment before pasting.
 
 **Actual:** {{ACTUAL}}
 
-### Evidence
+{{MESSAGE}}
 
-{{EVIDENCE}}
+{{CAUSE}}
 
-### Affected versions
+**Versions:** {{VERSIONS}}
 
-{{VERSIONS}}
-
-### Minimal setup
+**Evidence:** {{EVIDENCE}}
 
 {{SETUP}}
 
@@ -37,17 +35,15 @@ Template of the payload-bug-report skill. Remove this comment before pasting.
 
 {{STEPS}}
 
-Or run the test (it asserts the expected behaviour, so it fails while the bug is present):
+Or run the test, which fails while the bug is present:
 
 ```bash
 git clone {{CLONE_URL}} && cd {{REPO_NAME}}
 git switch {{BRANCH}}
 cd apps/{{MAIN_APP}}
 nvm use && corepack enable && pnpm install
-pnpm test:int
+pnpm {{TEST_SCRIPT}}
 ```
-
-{{RUN_ALL}}
 
 ## Which area(s) are affected?
 
