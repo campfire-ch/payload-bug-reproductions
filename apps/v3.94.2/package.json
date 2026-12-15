@@ -1,7 +1,7 @@
 {
-  "name": "payload-repro-v3.94.0",
+  "name": "payload-repro-v3.94.2",
   "version": "1.0.0",
-  "description": "Payload 3.94.0 bug reproduction",
+  "description": "Payload 3.94.2 bug reproduction",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -17,15 +17,15 @@
     "test:int": "node repro-db.mjs int -- cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
-    "@payloadcms/db-mongodb": "3.94.0",
-    "@payloadcms/next": "3.94.0",
-    "@payloadcms/richtext-lexical": "3.94.0",
-    "@payloadcms/ui": "3.94.0",
+    "@payloadcms/db-mongodb": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/ui": "3.94.2",
     "cross-env": "^7.0.3",
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",
     "next": "16.4.6",
-    "payload": "3.94.0",
+    "payload": "3.94.2",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "sharp": "0.35.4"
@@ -61,13 +61,13 @@
   },
   "packageManager": "pnpm@10.28.0",
   "repro": {
-    "spec": "3.94.0",
-    "version": "3.94.0",
+    "spec": "3.94.2",
+    "version": "3.94.2",
     "channel": "stable",
-    "publishedAt": "2026-11-17T18:03:20.227Z",
+    "publishedAt": "2026-11-24T16:59:06.912Z",
     "template": {
-      "ref": "v3.94.0",
-      "commit": "2f83011239601615a01dfcbf929c9d116194c205",
+      "ref": "v3.94.2",
+      "commit": "d6297974e6a86dcfcd9ca11ff625d363b3ae11e9",
       "exactMatch": true
     },
     "db": "mongodb",
