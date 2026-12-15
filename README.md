@@ -1,96 +1,80 @@
-# Payload bug reproductions
+# Publishing one locale pairs array and block rows by index, so a reordered or inserted row gets another row's locales (or Mongo throws a CastError)
 
-Reproduce one Payload bug in several Payload versions at once, on its own branch, so the Payload team can open one link and see where the bug is and isn't present.
+Upstream: [#18677](https://github.com/payloadcms/payload/issues/18677) (3.x), [#18678](https://github.com/payloadcms/payload/issues/18678) (4.x), fix proposed in [#18680](https://github.com/payloadcms/payload/pull/18680).
 
-`main` only holds the tooling. Each bug lives on a `bug/*` branch with one app per version:
+## The bug
 
-```
-apps/
-  v3.94.2/                 Payload's templates/blank at tag v3.94.2, pinned to payload 3.94.2
-  v3.96.0/
-  v4.0.0-beta.14/
-  v4.0.0-canary.20261213/
-    repro/                 same layout as test/_community in the Payload repo
-      repro.config.ts      the bug's config, shared by every version
-      int.spec.ts          Vitest: Local API + REST, like test/_community/int.spec.ts
-      e2e.spec.ts          Playwright: admin panel, like test/_community/e2e.spec.ts
-      config.ts            this version's blank-template config + DB adapter, auto-login, seed
-                           (moved from src/payload.config.ts; @payload-config points here, the homepage included)
-      collections/  seed.ts  credentials.ts  helpers/restClient.ts
-README.md                  the bug, how to run it, results table
-```
+Collection `others` has drafts with per-locale status (`localizeStatus`), locales `en` and `fr`, a non-localized `array` whose rows have a localized `text`, and non-localized `blocks` with a `textBlock` (localized `value: text`) and a `numberBlock` (localized `value: number`).
 
-Why not the official [reproduction guide](https://github.com/payloadcms/payload/blob/main/.github/reproduction-guide.md) directly: it runs the bug against the monorepo source at a single commit. This repo runs it against the **published packages** of several versions side by side, keeping the guide's file layout, test style and dev credentials (`dev@payloadcms.com` / `test`, logged in automatically) so the files can be moved into `test/_community` when needed.
+When one locale is published (`payload.update({ locale: 'en', data: { ..., _status: 'published' } })`), Payload merges the incoming rows onto the stored document with `mergeLocalizedData` to keep the other locales. For a non-localized array or blocks field it pairs each incoming row with the stored row **at the same index** (`existingValue[index]`), not with the stored row that has the same `id`. So after a row is moved, inserted or removed, the other locales of one row are copied onto another row. For blocks, the stored row can be of another block type, and the copied values do not fit the new block's schema.
 
-## Usage with Claude
+Steps in each test: publish `en`, publish `fr` with the same row ids, then publish `en` again with the rows moved (or a new row inserted first), and read the published `fr` document.
 
-The `payload-repro` skill (`.claude/skills/payload-repro/SKILL.md`) does the whole flow:
+**Expected:** Rows are paired by `id`: every row keeps its own `fr` values, and a new row has no `fr` value.
 
-> I have this bug: duplicating a localized document drops the non-default locales. Reproduce it in 3.94.2, v3 latest, v4 beta latest and v4 canary latest.
+**Actual:** - Reordered array rows: row B now has row A's `fr` text, and row A has row B's.
 
-It creates the branch, scaffolds the apps, writes and checks the reproduction, runs the matrix, writes the README, commits and gives you the branch link.
+- Row inserted first: the new row gets row A's `fr` text, and row A loses its own.
+- Blocks of different types swapped: the update fails with `CastError: Cast to embedded failed ... at path "blocks"`, so the document cannot be published.
 
-Then, on that branch, the `payload-bug-report` skill (`.claude/skills/payload-bug-report/SKILL.md`) writes the GitHub issue:
+## Results
 
-> Create a bug report.
+<!-- matrix:start -->
 
-It follows the fields of Payload's issue form ("Functionality Bug (v3)": description, reproduction link, reproduction steps, affected areas, `payload info`), with the branch link, how to run it, the version results (one version or a matrix) and evidence captured from the run: documents from the database, failing test output, the CI run. It writes `BUG_REPORT.md` on the branch (template: `.claude/skills/payload-bug-report/report-template.md`) and gives you the text ready to paste.
+_Run on 2026-12-15, database: mongodb, Node 24.24.0. Tests assert the correct behaviour, so a failing test means the bug is present._
 
-## Formatting
+| Asked for   | Version                                                | Result            | Types | Integration   |
+| ----------- | ------------------------------------------------------ | ----------------- | ----- | ------------- |
+| `3.94.2`    | [`3.94.2`](apps/v3.94.2)                               | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| `v3-latest` | [`3.96.0`](apps/v3.96.0)                               | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
+| `v4-canary` | [`4.0.0-canary.20261215`](apps/v4.0.0-canary.20261215) | **🐛 reproduced** | ✅ ok | 🐛 reproduced |
 
-Same style as Payload (the options of its `oxfmt.config.ts`), in `.prettierrc.json`, so editors with the Prettier extension format files the same way on save. Generated files are listed in `.prettierignore`. Nothing to install: format before every commit with the Prettier version the editor extension bundles:
+<details><summary>Failures</summary>
 
-```bash
-npx --yes prettier@3.7.4 --write .
-```
+- `3.94.2` integration: keeps each array row its own locales when publishing one locale with reordered rows: AssertionError: expected [ { …(2) }, { …(2) } ] to deeply equal [ { …(2) }, { …(2) } ]; keeps each array row its own locales when publishing one locale with an inserted row: AssertionError: expected [ 'A FR text', null ] to deeply equal [ null, 'A FR text' ]; publishes one locale when blocks of different types change places: CastError: Cast to embedded failed for value "{
+- `3.96.0` integration: keeps each array row its own locales when publishing one locale with reordered rows: AssertionError: expected [ { …(2) }, { …(2) } ] to deeply equal [ { …(2) }, { …(2) } ]; keeps each array row its own locales when publishing one locale with an inserted row: AssertionError: expected [ 'A FR text', null ] to deeply equal [ null, 'A FR text' ]; publishes one locale when blocks of different types change places: CastError: Cast to embedded failed for value "{
+- `4.0.0-canary.20261215` integration: keeps each array row its own locales when publishing one locale with reordered rows: AssertionError: expected [ { …(2) }, { …(2) } ] to deeply equal [ { …(2) }, { …(2) } ]; keeps each array row its own locales when publishing one locale with an inserted row: AssertionError: expected [ 'A FR text', null ] to deeply equal [ null, 'A FR text' ]; publishes one locale when blocks of different types change places: CastError: Cast to embedded failed for value "{
 
-This repository is public: reproductions use made-up content, and nothing from private projects, ticket systems or internal systems is committed.
+</details>
+<!-- matrix:end -->
 
-## Usage by hand
+## Run it
 
-Requires [nvm](https://github.com/nvm-sh/nvm) and Node 22+ to run the scripts. Each app picks its own Node and pnpm (see "Node and pnpm" below).
+Each folder in `apps/` is Payload's own `templates/blank` pinned to one exact version, with the reproduction in `repro/` (the same layout as `test/_community` in the Payload repo). Each app pins its Node version in `.nvmrc` and its pnpm version in `package.json` (`packageManager`).
 
 ```bash
-git switch -c bug/my-bug
-node scripts/scaffold.mjs 3.94.2 v3-latest v4-beta v4-canary   # MongoDB by default; --db sqlite for SQLite
-cd apps/v3.94.2 && nvm use && pnpm install && pnpm dev           # write the repro in repro/, check it
-cd ../.. && node scripts/sync.mjs apps/v3.94.2                    # copy it to the other versions (except each app's repro.localFiles)
-node scripts/matrix.mjs --write                                   # run everything, table into README.md
-node scripts/run.mjs apps/v4.0.0-beta.14 pnpm dev                 # any command in an app, with its Node and pnpm
+cd apps/v4.0.0-canary.20261215
+nvm use && corepack enable   # Node and pnpm versions of this app
+pnpm install
+pnpm dev        # http://localhost:3000/admin, logged in automatically, fresh database on every start
+pnpm test:int   # repro/int.spec.ts
+pnpm test:e2e   # repro/e2e.spec.ts
 ```
 
-Version specs: an exact version (`3.94.2`), a dist-tag (`latest`, `beta`, `canary`) or `<major>-<latest|beta|canary>` (`v3-latest`, `v4-beta`, `v4-canary`). They are resolved against npm when scaffolding, and the exact version becomes the folder name, so the branch keeps meaning the same thing after new releases.
+Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free port each start). `pnpm dev` and `pnpm test:int` print its address first, as `[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/...`; paste it into MongoDB Compass to look at the data.
 
-## How results are read
+### In the admin panel
 
-Tests in `describe('sanity')` must pass everywhere. Every other test asserts the correct behaviour, so it fails where the bug is present.
+Not checked by hand; the int tests cover these steps.
 
-| Result            | Meaning                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 🐛 reproduced     | a bug test failed, sanity passed                                                                                             |
-| ✅ not reproduced | all bug tests passed                                                                                                         |
-| ⚠️ setup error    | type errors (`tsc --noEmit`, after `payload generate:types`), sanity failed or the suite crashed: says nothing about the bug |
+1. Create an **Others** document, add two `array` rows (`A EN text`, `B EN text`) and publish English.
+2. Switch to French, fill both rows (`A FR text`, `B FR text`) and publish French.
+3. Switch back to English, drag row B above row A and publish English only.
+4. Switch to French: row B shows `A FR text`, row A shows `B FR text`.
 
-## CI
+## Files
 
-On every push to a branch other than `main`, `.github/workflows/matrix.yml` runs each app in its own job and writes the table to the run summary. As in Payload's CI, a failing test makes its job red: a version that reproduces the bug (🐛) or has a setup error (⚠️) shows a red job, a version where the bug is fixed (✅) a green one. The table in the summary tells 🐛 and ⚠️ apart. E2E tests run when `repro/e2e.spec.ts` was changed from the starter file (or always/never via "Run workflow").
+| File                    | What it is                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `repro/repro.config.ts` | The bug's config (collections, fields, hooks...). Same in every version.                                              |
+| `repro/int.spec.ts`     | `bug` tests assert the correct behaviour, so they fail where the bug is present. `sanity` tests must pass everywhere. |
+| `repro/e2e.spec.ts`     | Admin panel tests, same convention.                                                                                   |
+| `repro/config.ts`       | The blank template's config for that version, with the DB adapter, auto-login and seed added.                         |
 
-## Databases
+To move it into `test/_community` of the Payload repo: copy `repro/collections/*` and the contents of `repro.config.ts` into `test/_community/config.ts`, and the `bug` tests into `test/_community/int.spec.ts` / `e2e.spec.ts`.
 
-- `mongodb` (default, like Payload's own test suite): an in-memory MongoDB (`mongodb-memory-server`) started fresh for every `pnpm dev` / `pnpm test:int`, like `pnpm dev _community` starts with an empty database. Nothing to install: the MongoDB binary is downloaded once and cached. It runs on a random free port each start; the first line of output is its address (`[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/payload-dev?replicaSet=testset`), ready to paste into MongoDB Compass. Set `DATABASE_URL` to use your own server instead.
-- `sqlite` (`--db sqlite`): a file in `apps/<app>/.db/`, wiped on every start.
-- Postgres is not supported yet.
+## Version differences
 
-## Node and pnpm
-
-When scaffolding, each app gets the toolchain its Payload version asks for in its template's `engines`:
-
-- `apps/<app>/.nvmrc`: an exact Node version. By default the newest Node 24 release, the oldest major Payload 4 supports, so every version runs on the same Node and Node isn't a difference between them. `--node 22` (or an exact version) overrides it.
-- `"packageManager": "pnpm@<version>"` in the app's `package.json`, used by corepack.
-
-`scripts/matrix.mjs` switches automatically: it takes the app's Node from nvm (installing it if needed) and runs `pnpm` through that Node's corepack. By hand, run `nvm use` in the app folder; with `corepack enable` once, `pnpm` then follows `packageManager`. CI reads the same two files.
-
-## Notes
-
-- Date-stamped canaries (`4.0.0-canary.YYYYMMDD`) have no git tag, so their template comes from `main` at scaffold time. The commit is recorded in the app's `package.json` under `repro.template`.
-- Payload 4 requires Node 24.22.3+ (3.x also runs on 22), and its Local API no longer defaults `overrideAccess` to `true`: pass it explicitly.
+- 3.x: per-locale status needs `experimental.localizeStatus` and `versions.drafts.localizeStatus` (in `apps/v3.*/repro/repro.config.ts`). Payload 4 turns it on by itself, so `apps/v4.0.0-canary.20261215/repro/repro.config.ts` has neither (listed in its `package.json` under `repro.localFiles`).
+- The bug is in a separate `others` collection, so the template's `posts` collection (used by the sanity tests) has no per-locale status. In 3.x, creating a `posts` document over REST failed with `_status: Cast to Embedded failed for value "draft"` once `localizeStatus` was on for it. That is a separate issue and not part of this reproduction.
+- Lockfiles were created on 2026-12-15 with `--config.minimum-release-age=120`: `@babel/core@7.29.20` was published minutes earlier with a dependency (`@babel/helpers@^7.29.20`) that was not on the registry yet. The committed lockfiles pin `7.29.19`.
