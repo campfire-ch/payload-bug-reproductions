@@ -61,10 +61,12 @@ Start with [`apps/v4.0.0-canary.20261215`](https://github.com/campfire-ch/payloa
 
 ## Reproduction Steps
 
-1. Create an `others` document with array rows A and B in `en` and publish it.
-2. Publish `fr` with the same row ids (`A FR text`, `B FR text`).
-3. Publish `en` only, with row B moved above row A.
-4. Read the published `fr` document: B has `A FR text`, A has `B FR text`.
+`pnpm dev` (you are logged in automatically), then:
+
+1. Open http://localhost:3000/admin/collections/others/create?locale=fr, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
+2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
+3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
+4. Open http://localhost:3000/api/others/<id>?locale=fr&depth=0 (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
 
 Or run the test, which fails while the bug is present:
 

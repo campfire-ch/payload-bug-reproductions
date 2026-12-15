@@ -53,14 +53,14 @@ pnpm test:e2e   # repro/e2e.spec.ts
 
 Database: MongoDB, no setup needed (MongoDB runs in memory, on a random free port each start). `pnpm dev` and `pnpm test:int` print its address first, as `[repro-db] MongoDB (in memory, wiped on start): mongodb://127.0.0.1:<port>/...`; paste it into MongoDB Compass to look at the data.
 
-### In the admin panel
+### By hand
 
-Not checked by hand; the int tests cover these steps.
+The bug is not visible in the admin panel: only the published document is wrong, and the edit view shows the draft.
 
-1. Create an **Others** document, add two `array` rows (`A EN text`, `B EN text`) and publish English.
-2. Switch to French, fill both rows (`A FR text`, `B FR text`) and publish French.
-3. Switch back to English, drag row B above row A and publish English only.
-4. Switch to French: row B shows `A FR text`, row A shows `B FR text`.
+1. Open http://localhost:3000/admin/collections/others/create?locale=fr, enter a title, add two `array` rows (`A FR text`, `B FR text`) and click **Publish in fr**.
+2. Switch the locale to `en` (the rows have no English text). Open row 02's menu, click **Move Up**, then click **Publish in en**.
+3. Switch back to `fr`: the admin panel shows `B FR text`, then `A FR text` (correct: the edit view shows the draft).
+4. Open http://localhost:3000/api/others/<id>?locale=fr&depth=0 (the published document): row B's `id` has `A FR text` and row A's `id` has `B FR text`. With `&draft=true` the order is correct.
 
 ## Files
 
